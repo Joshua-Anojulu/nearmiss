@@ -1,0 +1,74 @@
+{
+ "id": "helen",
+ "name": "Helen K.",
+ "fictional": true,
+ "as_of": "2026-11-07",
+ "dob": "1950-05-21",
+ "sex": "female",
+ "summary": "76, newly diagnosed stage IV squamous cell carcinoma, untreated. ECOG 2. Creatinine clearance 48. Palliative radiotherapy to a painful bone lesion finished ten days ago. Treated for early breast cancer three years ago.",
+ "facts": {
+  "interstitial_lung_disease": false,
+  "autoimmune_disease": false,
+  "hiv": false,
+  "hepatitis_b": false,
+  "hepatitis_c": false,
+  "pregnant": false,
+  "histology": [
+   "nsclc",
+   "squamous"
+  ],
+  "stage": [
+   "IV",
+   "IVA",
+   "metastatic",
+   "advanced",
+   "unresectable"
+  ],
+  "egfr_mutation": false,
+  "alk_fusion": false,
+  "ros1_fusion": false,
+  "kras_g12c": false,
+  "braf_v600e": false,
+  "met_exon14": false,
+  "ret_fusion": false,
+  "her2_mutation": false,
+  "ntrk_fusion": false,
+  "pd_l1_tps": 20,
+  "prior_lines": 0,
+  "prior_immunotherapy": false,
+  "prior_platinum": false,
+  "prior_egfr_tki": false,
+  "prior_docetaxel": false,
+  "measurable_disease": true,
+  "brain_metastases_active": false,
+  "ecog": 2,
+  "karnofsky": 60,
+  "life_expectancy_weeks": 26,
+  "anc": 3.1,
+  "platelets": 210,
+  "hemoglobin": 11.0,
+  "creatinine_clearance": 48,
+  "serum_creatinine": 1.1,
+  "bilirubin": 0.5,
+  "ast_alt": 0.8,
+  "albumin": 3.3,
+  "qtc_ms": 452,
+  "lvef_percent": 55
+ },
+ "events": {
+  "systemic": [],
+  "radiotherapy": [
+   {
+    "intent": "palliative",
+    "site": "left femur",
+    "end": "2026-10-28"
+   }
+  ],
+  "last_surgery": "2023-04-11",
+  "last_investigational": null,
+  "last_live_vaccine": null,
+  "last_steroid": null,
+  "last_cardiac_event": null,
+  "other_malignancy": "2023-03-20"
+ }
+}

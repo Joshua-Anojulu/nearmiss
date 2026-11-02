@@ -1,0 +1,4 @@
+# The pipeline, the evaluation and the page use only the Python standard
+# library (3.10 or later). These are for the tests and the optional model path.
+pytest>=8          # python -m pytest
+anthropic>=0.75    # only for the model extractor: python eval.py --extractor claude

@@ -1,0 +1,85 @@
+{
+ "id": "marcus",
+ "name": "Marcus T.",
+ "fictional": true,
+ "as_of": "2026-11-07",
+ "dob": "1971-09-02",
+ "sex": "male",
+ "summary": "55, stage IV adenocarcinoma with an EGFR exon 19 deletion. Progressed on osimertinib, last dose five days ago. ECOG 1. Platelets 92, just under the usual 100 cut-off. Treated brain metastases, stable on imaging.",
+ "facts": {
+  "interstitial_lung_disease": false,
+  "autoimmune_disease": false,
+  "hiv": false,
+  "hepatitis_b": false,
+  "hepatitis_c": false,
+  "pregnant": false,
+  "histology": [
+   "nsclc",
+   "non-squamous",
+   "adenocarcinoma"
+  ],
+  "stage": [
+   "IV",
+   "IVB",
+   "metastatic",
+   "advanced",
+   "unresectable"
+  ],
+  "egfr_mutation": true,
+  "alk_fusion": false,
+  "ros1_fusion": false,
+  "kras_g12c": false,
+  "braf_v600e": false,
+  "met_exon14": false,
+  "ret_fusion": false,
+  "her2_mutation": false,
+  "ntrk_fusion": false,
+  "pd_l1_tps": 5,
+  "prior_lines": 1,
+  "prior_immunotherapy": false,
+  "prior_platinum": false,
+  "prior_egfr_tki": true,
+  "prior_docetaxel": false,
+  "measurable_disease": true,
+  "brain_metastases_active": false,
+  "ecog": 1,
+  "karnofsky": 80,
+  "life_expectancy_weeks": 52,
+  "anc": 2.4,
+  "platelets": 92,
+  "hemoglobin": 12.1,
+  "creatinine_clearance": 88,
+  "serum_creatinine": 0.9,
+  "bilirubin": 0.7,
+  "ast_alt": 0.9,
+  "albumin": 3.9,
+  "qtc_ms": 446,
+  "lvef_percent": 58
+ },
+ "events": {
+  "systemic": [
+   {
+    "class": "targeted",
+    "agent": "osimertinib",
+    "last_dose": "2026-11-02",
+    "setting": "metastatic",
+    "targets": [
+     "EGFR"
+    ]
+   }
+  ],
+  "radiotherapy": [
+   {
+    "intent": "radical",
+    "site": "brain (stereotactic radiosurgery)",
+    "end": "2026-06-15"
+   }
+  ],
+  "last_surgery": null,
+  "last_investigational": null,
+  "last_live_vaccine": null,
+  "last_steroid": "2026-07-01",
+  "last_cardiac_event": null,
+  "other_malignancy": null
+ }
+}

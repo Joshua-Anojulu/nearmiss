@@ -1,0 +1,5 @@
+agent,half_life_hours,source
+osimertinib,48,"TAGRISSO US prescribing information, section 12.3: population estimated mean half-life 48 hours"
+pembrolizumab,528,"KEYTRUDA US prescribing information, section 12.3: terminal half-life 22 days (CV 32%)"
+pemetrexed,3.5,"ALIMTA (pemetrexed) US prescribing information, section 12.3: elimination half-life 3.5 hours with normal renal function"
+carboplatin,120,"Carboplatin US prescribing information, clinical pharmacology: intact carboplatin has a post-distribution half-life of 2.6 to 5.9 hours, but platinum bound to plasma proteins is eliminated with a minimum half-life of 5 days. The longer figure is used, so a date can come out late but never early."

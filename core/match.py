@@ -1,0 +1,472 @@
+"""Evaluate a patient against a trial's criteria, and say what each failure means.
+
+Every verified criterion is evaluated to pass, fail or unknown. Unknown is not
+a failure: it means the profile does not say, or the criterion did not survive
+verification and is therefore not trusted. Failures are then classified by
+what would have to happen for them to stop being failures:
+
+  fixed     nothing. A mutation, a histology, a maximum age, a prior therapy
+  timed     time passing. A washout, days since surgery, a minimum age. Each
+            one resolves on a date this module computes
+  mutable   something changing that nobody can schedule. A platelet count,
+            ECOG. Reported with how far off it is, never with a date
+
+A timed criterion only resolves if time moves the patient towards it. "At
+least 28 days since chemotherapy" resolves; "radiotherapy within the last 3
+months" (an inclusion requiring recent treatment) gets further away every day,
+so its failure is treated as fixed.
+
+The ranking is the spec's: fewest fixed failures, then timed, then mutable,
+then the summed distance of the mutable gaps, scaled per variable so a
+2-point BMI gap and a 2-point eGFR gap are not treated as the same size.
+"""
+from __future__ import annotations
+
+import csv
+import re
+import math
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from pathlib import Path
+
+from .schema import Criterion
+from .units import normalise
+
+EVENT_FOR = {
+    "washout_systemic_days": "last_systemic",
+    "washout_radiotherapy_days": "last_radiotherapy",
+    "washout_surgery_days": "last_surgery",
+    "washout_investigational_days": "last_investigational",
+    "washout_live_vaccine_days": "last_live_vaccine",
+    "washout_steroid_days": "last_steroid",
+    "days_since_cardiac_event": "last_cardiac_event",
+    "days_since_other_malignancy": "other_malignancy",
+}
+
+_SIGMA_PATH = Path(__file__).resolve().parent.parent / "data" / "sigma.csv"
+
+
+def load_sigma(path: Path = _SIGMA_PATH) -> dict[str, float]:
+    if not path.exists():
+        return {}
+    with open(path, encoding="utf-8") as handle:
+        return {row["variable"]: float(row["sigma"]) for row in csv.DictReader(handle)}
+
+
+SIGMA = load_sigma()
+
+_HALF_LIFE_PATH = Path(__file__).resolve().parent.parent / "data" / "half_lives.csv"
+
+
+def load_half_lives(path: Path = _HALF_LIFE_PATH) -> dict[str, float]:
+    if not path.exists():
+        return {}
+    with open(path, encoding="utf-8") as handle:
+        return {row["agent"].lower(): float(row["half_life_hours"]) for row in csv.DictReader(handle)}
+
+
+HALF_LIVES = load_half_lives()
+
+
+def course_half_life(course: dict) -> float | None:
+    """Hours, for a course's longest-lived drug; None if any drug in it is not
+    in the table, since a guessed half-life could move a date earlier."""
+    agent = str(course.get("agent", "")).lower()
+    drugs = [d.strip() for d in re.split(r",|\band\b|\+|/", agent) if d.strip()]
+    hours = [HALF_LIVES.get(d) for d in drugs]
+    if not hours or any(h is None for h in hours):
+        return None
+    return max(hours)
+
+
+@dataclass
+class Outcome:
+    criterion: Criterion
+    result: str                    # pass | fail | unknown
+    kind: str = ""                 # fixed | timed | mutable, for failures
+    patient_value: object = None
+    required: str = ""             # the requirement in words
+    resolves_on: date | None = None
+    distance: float | None = None
+    why_unknown: str = ""
+
+    def as_dict(self) -> dict:
+        return {"criterion": self.criterion.as_dict(), "result": self.result,
+                "kind": self.kind, "patient_value": _show(self.patient_value),
+                "required": self.required,
+                "resolves_on": self.resolves_on.isoformat() if self.resolves_on else None,
+                "distance": None if self.distance is None else round(self.distance, 2),
+                "why_unknown": self.why_unknown}
+
+
+@dataclass
+class Verdict:
+    nct: str
+    title: str
+    outcomes: list[Outcome] = field(default_factory=list)
+
+    def _of(self, result, kind=None):
+        return [o for o in self.outcomes if o.result == result and (kind is None or o.kind == kind)]
+
+    @property
+    def fixed(self): return self._of("fail", "fixed")
+    @property
+    def timed(self): return self._of("fail", "timed")
+    @property
+    def mutable(self): return self._of("fail", "mutable")
+    @property
+    def unknown(self): return self._of("unknown")
+    @property
+    def passed(self): return self._of("pass")
+
+    @property
+    def status(self) -> str:
+        if self.fixed:
+            return "ineligible"
+        if self.mutable:
+            return "eligible_if"
+        if self.timed:
+            return "eligible_on"
+        return "eligible_now"
+
+    @property
+    def eligible_on(self) -> date | None:
+        dates = [o.resolves_on for o in self.timed if o.resolves_on]
+        return max(dates) if dates else None
+
+    @property
+    def gap(self) -> float:
+        return sum(o.distance or 0.0 for o in self.mutable)
+
+    def rank_key(self) -> tuple:
+        return (len(self.fixed), len(self.timed), len(self.mutable), round(self.gap, 3),
+                self.eligible_on or date.max, -len(self.passed), self.nct)
+
+    def as_dict(self) -> dict:
+        return {"nct": self.nct, "title": self.title, "status": self.status,
+                "eligible_on": self.eligible_on.isoformat() if self.eligible_on else None,
+                "gap": round(self.gap, 2),
+                "counts": {"pass": len(self.passed), "fixed": len(self.fixed),
+                           "timed": len(self.timed), "mutable": len(self.mutable),
+                           "unknown": len(self.unknown)},
+                "outcomes": [o.as_dict() for o in self.outcomes]}
+
+
+def _show(value):
+    if isinstance(value, float):
+        return round(value, 2)
+    if isinstance(value, date):
+        return value.isoformat()
+    return value
+
+
+def _date(text) -> date | None:
+    if not text:
+        return None
+    return date.fromisoformat(str(text)[:10])
+
+
+def _years_between(start: date, end: date) -> float:
+    years = end.year - start.year - ((end.month, end.day) < (start.month, start.day))
+    anniversary = _add_years(start, years)
+    following = _add_years(start, years + 1)
+    return years + (end - anniversary).days / max((following - anniversary).days, 1)
+
+
+def _calendar_months(record: Criterion) -> int | None:
+    """Whole months for a window stated in months or years, else None."""
+    unit = (record.unit or "").strip().lower()
+    try:
+        value = float(record.value)
+    except (TypeError, ValueError):
+        return None
+    if not value.is_integer():
+        return None
+    if unit.startswith(("year", "yr")) or unit == "y":
+        return int(value) * 12
+    if unit.startswith(("month", "mo", "mth")):
+        return int(value)
+    return None
+
+
+def _add_months(start: date, months: int) -> date:
+    year, month = divmod(start.month - 1 + months, 12)
+    year, month = start.year + year, month + 1
+    for day in (start.day, 30, 29, 28):
+        try:
+            return date(year, month, min(start.day, day))
+        except ValueError:
+            continue
+    return date(year, month, 28)
+
+
+def _add_years(start: date, years: int) -> date:
+    try:
+        return start.replace(year=start.year + years)
+    except ValueError:                       # 29 February
+        return start.replace(year=start.year + years, day=28)
+
+
+def _compare(op: str, x: float, threshold: float) -> bool:
+    return {">=": x >= threshold, ">": x > threshold, "<=": x <= threshold,
+            "<": x < threshold, "==": abs(x - threshold) < 1e-9,
+            "!=": abs(x - threshold) >= 1e-9}[op]
+
+
+def _words(op: str, value, unit: str) -> str:
+    symbol = {">=": "at least", ">": "more than", "<=": "at most", "<": "less than",
+              "==": "exactly", "!=": "not", "present": "has", "absent": "does not have",
+              "in": "one of", "not in": "none of"}.get(op, op)
+    if op in ("present", "absent"):
+        return symbol
+    if isinstance(value, (list, tuple)):
+        return f"{symbol} {', '.join(str(v) for v in value)}"
+    shown = value if not isinstance(value, float) else (int(value) if value.is_integer() else round(value, 2))
+    return f"{symbol} {shown}{(' ' + unit) if unit else ''}"
+
+
+SITES = {"site:brain": r"brain|cranial|radiosurgery|\bSRS\b|\bCNS\b",
+         "site:thorax": r"lung|thora|chest|mediastin|hil(?:um|ar)|pulmonary",
+         "site:bone": r"bone|\bribs?\b|femur|vertebra|spine|spinal|pelvi|sacr|humer|skull|sternum|scapul|clavic"
+                      r"|osseous|skeletal"}
+# A course counts for every class it belongs to: checkpoint inhibitors are
+# monoclonal antibodies, and CAR-T is an immunotherapy.
+CLASS_IMPLIES = {"immunotherapy": {"immunotherapy", "antibody"},
+                 "cell_therapy": {"cell_therapy", "immunotherapy"}}
+_RULE_WORDS = {"site:brain": "radiotherapy to the brain", "site:thorax": "radiotherapy to the chest",
+               "site:bone": "radiotherapy to bone", "site:non-bone": "radiotherapy outside bone",
+               "adjuvant": "adjuvant or neoadjuvant treatment", "cell_therapy": "cell therapy"}
+
+
+def describe(qualifier: list) -> str:
+    """A qualifier in words, for the note shown when a washout does not apply."""
+    words = []
+    for w in qualifier:
+        if w in _RULE_WORDS:
+            words.append(_RULE_WORDS[w])
+        elif w.startswith("specific:"):
+            words.append(w.split(":", 1)[1])
+        else:
+            words.append(w)
+    return ", ".join(words)
+
+
+def course_applies(wanted: list | None, field_name: str, course: dict) -> bool:
+    """Whether a washout with this qualifier covers this treatment course."""
+    if not wanted:
+        return True
+    excepted = [w.split(":", 1)[1] for w in wanted if w.startswith("except:")]
+    if excepted:
+        # "Any other systemic therapy": everything but what has its own rule.
+        if course_applies(excepted, field_name, course):
+            return False
+        wanted = [w for w in wanted if not w.startswith("except:")]
+        if not wanted:
+            return True
+    if "adjuvant" in wanted:
+        return course.get("setting") in ("adjuvant", "neoadjuvant", "perioperative")
+    if field_name == "class":
+        # Systemic: the listed classes and agents are alternatives.
+        have = CLASS_IMPLIES.get(course.get("class"), {course.get("class")})
+        agent = str(course.get("agent", "")).lower()
+        targets = {str(t).lower() for t in course.get("targets", [])}
+        for w in wanted:
+            if w.startswith("specific:"):
+                name = w.split(":", 1)[1].lower()
+                if name in targets or name in agent:
+                    return True
+            elif w in have:
+                return True
+        return False
+    # Radiotherapy: a site and an intent must both hold. "Thoracic
+    # radiotherapy > 30 Gy" is radical radiotherapy to the chest.
+    site = str(course.get("site", ""))
+    for w in (x for x in wanted if x.startswith("site:")):
+        if w == "site:non-bone":
+            if re.search(SITES["site:bone"], site, re.I):
+                return False
+        elif not re.search(SITES[w], site, re.I):
+            return False
+    kinds = [w for w in wanted if not w.startswith("site:")]
+    return not kinds or course.get(field_name) in kinds
+
+
+def _relevant_course(record: Criterion, events: dict):
+    """The date of the last treatment this washout applies to.
+
+    Returns (date or None, note). A note means the washout does not apply to
+    anything the patient has had, which is a pass, and the note says why.
+    """
+    if record.variable == "washout_systemic_days":
+        courses, field_name, date_key = events.get("systemic") or [], "class", "last_dose"
+    else:
+        courses, field_name, date_key = events.get("radiotherapy") or [], "intent", "end"
+    if not courses:
+        return None, ""                                     # never had any
+    wanted = record.qualifier
+
+    relevant = [c for c in courses if course_applies(wanted, field_name, c)]
+    if not relevant:
+        if field_name == "class":
+            had = ", ".join(sorted({f"{c.get('class')} in the {c.get('setting', 'unrecorded')} setting"
+                                    for c in courses}))
+        else:
+            had = ", ".join(sorted({f"{c.get(field_name)} to {c.get('site', 'an unrecorded site')}" for c in courses}))
+        rule = describe(wanted)
+        return None, f"applies only to {rule}; this patient's was {had}"
+    return max(str(c[date_key]) for c in relevant), ""
+
+
+def evaluate(record: Criterion, profile: dict, as_of: date) -> Outcome:
+    if record.verified is False:
+        return Outcome(record, "unknown", why_unknown="did not pass verification: "
+                       + "; ".join(record.verify_reasons))
+    op, value = record.inclusion_form()
+    facts = profile.get("facts", {})
+    events = profile.get("events", {})
+    variable = record.variable
+
+    if op in ("present", "absent"):
+        has = facts.get(variable)
+        if has is None:
+            return Outcome(record, "unknown", why_unknown="not in the profile",
+                           required=_words(op, None, ""))
+        ok = bool(has) == (op == "present")
+        return Outcome(record, "pass" if ok else "fail", "fixed" if record.kind != "mutable" else "mutable",
+                       bool(has), _words(op, None, ""))
+
+    if op in ("in", "not in"):
+        have = facts.get(variable)
+        if have is None:
+            return Outcome(record, "unknown", why_unknown="not in the profile")
+        have_set = {str(x).lower() for x in (have if isinstance(have, list) else [have])}
+        want = {str(x).lower() for x in (value if isinstance(value, list) else [value])}
+        overlap = bool(have_set & want)
+        ok = overlap if op == "in" else not overlap
+        return Outcome(record, "pass" if ok else "fail", "fixed", sorted(have_set),
+                       _words(op, sorted(want), ""))
+
+    threshold, unit = normalise(variable, value, record.unit)
+    if threshold is None:
+        return Outcome(record, "unknown", why_unknown=f"unit not understood ({unit})")
+    required = _words(op, threshold, unit)
+
+    if variable == "age_years":
+        born = _date(profile.get("dob"))
+        if born is None:
+            return Outcome(record, "unknown", why_unknown="no date of birth", required=required)
+        age = _years_between(born, as_of)
+        if _compare(op, age, threshold):
+            return Outcome(record, "pass", patient_value=round(age, 1), required=required)
+        if op in (">=", ">"):
+            whole = math.ceil(threshold) if op == ">=" else math.floor(threshold) + 1
+            return Outcome(record, "fail", "timed", round(age, 1), required,
+                           resolves_on=_add_years(born, int(whole)))
+        return Outcome(record, "fail", "fixed", round(age, 1), required)
+
+    if variable in ("washout_systemic_days", "washout_radiotherapy_days") and \
+            (("systemic" in events and variable == "washout_systemic_days") or
+             ("radiotherapy" in events and variable == "washout_radiotherapy_days")):
+        happened, note = _relevant_course(record, events)
+        if note:
+            if op in ("<", "<="):
+                # The rule requires recent treatment of a kind this patient
+                # never had, so it can never be met.
+                return Outcome(record, "fail", "fixed", note, required)
+            return Outcome(record, "pass", patient_value=note, required=required)
+    elif variable in EVENT_FOR:
+        happened = events.get(EVENT_FOR[variable], "missing")
+    else:
+        happened = "not an event"
+    if variable in EVENT_FOR:
+        if happened == "missing":
+            return Outcome(record, "unknown", why_unknown="the profile does not record this event",
+                           required=required)
+        if happened is None:                 # never happened
+            if op in (">=", ">"):
+                return Outcome(record, "pass", patient_value="never", required=required)
+            return Outcome(record, "fail", "fixed", "never", required)
+        if record.half_life_rule and variable == "washout_systemic_days" and op in (">=", ">"):
+            return _half_life_outcome(record, events, op, threshold, required, as_of)
+        when = _date(happened)
+        elapsed = (as_of - when).days
+        months = _calendar_months(record)
+        if months is not None:
+            # "Within the last 5 years" ends on the fifth anniversary, not
+            # 1,825 days later: counted in days, three dates came out two days
+            # early across leap years.
+            boundary = _add_months(when, months)
+            required = _words(op, record.value, record.unit)
+            met = {">=": as_of >= boundary, ">": as_of > boundary,
+                   "<": as_of < boundary, "<=": as_of <= boundary}.get(op)
+            if met:
+                return Outcome(record, "pass", patient_value=f"{elapsed} days", required=required)
+            if op in (">=", ">"):
+                return Outcome(record, "fail", "timed", f"{elapsed} days", required,
+                               resolves_on=boundary + timedelta(days=1 if op == ">" else 0))
+            return Outcome(record, "fail", "fixed", f"{elapsed} days", required)
+        if _compare(op, elapsed, threshold):
+            return Outcome(record, "pass", patient_value=f"{elapsed} days", required=required)
+        if op in (">=", ">"):
+            wait = math.ceil(threshold) + (1 if op == ">" else 0)
+            return Outcome(record, "fail", "timed", f"{elapsed} days", required,
+                           resolves_on=when + timedelta(days=wait))
+        return Outcome(record, "fail", "fixed", f"{elapsed} days", required)
+
+    have = facts.get(variable)
+    if have is None or isinstance(have, bool):
+        return Outcome(record, "unknown", why_unknown="not in the profile", required=required)
+    if _compare(op, float(have), threshold):
+        return Outcome(record, "pass", patient_value=have, required=required)
+    kind = record.kind
+    distance = None
+    if kind == "mutable":
+        sigma = SIGMA.get(variable)
+        distance = abs(float(have) - threshold) / sigma if sigma else None
+    return Outcome(record, "fail", kind, have, required, distance=distance)
+
+
+def _half_life_outcome(record: Criterion, events: dict, op: str, threshold: float, required: str,
+                       as_of: date) -> Outcome:
+    """A washout of "N days or K half-lives, whichever is shorter (or longer)",
+    worked out course by course: each course clears on its own date, and the
+    rule clears when the last one does."""
+    courses = [c for c in events.get("systemic") or [] if course_applies(record.qualifier, "class", c)]
+    deadlines = []
+    for course in courses:
+        when = _date(course.get("last_dose"))
+        if when is None:
+            continue
+        wait, note = threshold, ""
+        hours = course_half_life(course)
+        if hours is not None:
+            by_half_life = record.half_lives * hours / 24
+            wait = min(threshold, by_half_life) if record.half_life_rule == "shorter" else max(threshold, by_half_life)
+            note = f"{record.half_lives:g} half-lives of {course.get('agent')} = {by_half_life:.1f} days"
+        days = math.ceil(wait) + (1 if op == ">" and wait == threshold else 0)
+        deadlines.append((when + timedelta(days=days), when, note))
+    words = f"{required}, or {record.half_lives:g} half-lives if {record.half_life_rule}"
+    if not deadlines:
+        return Outcome(record, "pass", patient_value="never", required=words)
+    due, when, note = max(deadlines)
+    elapsed = (as_of - when).days
+    words = f"{words}{' (' + note + ')' if note else ''}"
+    if due <= as_of:
+        return Outcome(record, "pass", patient_value=f"{elapsed} days", required=words)
+    return Outcome(record, "fail", "timed", f"{elapsed} days", words, resolves_on=due)
+
+
+def match_trial(nct: str, title: str, records: list[Criterion], profile: dict,
+                as_of: date | None = None) -> Verdict:
+    as_of = as_of or _date(profile.get("as_of")) or date.today()
+    verdict = Verdict(nct, title)
+    for record in records:
+        verdict.outcomes.append(evaluate(record, profile, as_of))
+    return verdict
+
+
+def match_all(trials: list[dict], extracted: dict[str, list[Criterion]], profile: dict,
+              as_of: date | None = None) -> list[Verdict]:
+    verdicts = [match_trial(t["nct"], t["title"], extracted.get(t["nct"], []), profile, as_of)
+                for t in trials]
+    return sorted(verdicts, key=lambda v: v.rank_key())

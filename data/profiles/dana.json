@@ -1,0 +1,91 @@
+{
+ "id": "dana",
+ "name": "Dana R.",
+ "fictional": true,
+ "as_of": "2026-11-07",
+ "dob": "1964-03-14",
+ "sex": "female",
+ "summary": "62, stage IV non-squamous adenocarcinoma, no driver mutation, PD-L1 60%. Progressed on first-line carboplatin, pemetrexed and pembrolizumab; last dose two weeks ago. Palliative radiotherapy to a rib lesion finished 18 days ago. Otherwise well: ECOG 1, labs in range.",
+ "facts": {
+  "interstitial_lung_disease": false,
+  "autoimmune_disease": false,
+  "hiv": false,
+  "hepatitis_b": false,
+  "hepatitis_c": false,
+  "pregnant": false,
+  "histology": [
+   "nsclc",
+   "non-squamous",
+   "adenocarcinoma"
+  ],
+  "stage": [
+   "IV",
+   "IVA",
+   "metastatic",
+   "advanced",
+   "unresectable"
+  ],
+  "egfr_mutation": false,
+  "alk_fusion": false,
+  "ros1_fusion": false,
+  "kras_g12c": false,
+  "braf_v600e": false,
+  "met_exon14": false,
+  "ret_fusion": false,
+  "her2_mutation": false,
+  "ntrk_fusion": false,
+  "pd_l1_tps": 60,
+  "prior_lines": 1,
+  "prior_immunotherapy": true,
+  "prior_platinum": true,
+  "prior_egfr_tki": false,
+  "prior_docetaxel": false,
+  "measurable_disease": true,
+  "brain_metastases_active": false,
+  "ecog": 1,
+  "karnofsky": 80,
+  "life_expectancy_weeks": 40,
+  "anc": 1.9,
+  "platelets": 145,
+  "hemoglobin": 10.4,
+  "creatinine_clearance": 74,
+  "serum_creatinine": 0.8,
+  "bilirubin": 0.6,
+  "ast_alt": 1.2,
+  "albumin": 3.6,
+  "qtc_ms": 438,
+  "lvef_percent": 60
+ },
+ "events": {
+  "systemic": [
+   {
+    "class": "chemotherapy",
+    "agent": "carboplatin and pemetrexed",
+    "last_dose": "2026-10-24",
+    "setting": "metastatic"
+   },
+   {
+    "class": "immunotherapy",
+    "agent": "pembrolizumab",
+    "last_dose": "2026-10-24",
+    "setting": "metastatic",
+    "targets": [
+     "PD-1"
+    ]
+   }
+  ],
+  "radiotherapy": [
+   {
+    "intent": "palliative",
+    "site": "right 6th rib",
+    "end": "2026-10-20"
+   }
+  ],
+  "last_surgery": "2025-08-02",
+  "last_investigational": null,
+  "last_live_vaccine": null,
+  "last_steroid": null,
+  "last_cardiac_event": null,
+  "other_malignancy": null
+ }
+}

@@ -1,0 +1,949 @@
+{
+  "labeller_notes": "Sections were derived from the headings in each trial's full text, not taken from the task file. The task file pre-tags NCT07145255 lines 46, 56 and 66 as inclusion, but they sit under the exclusion heading at line 42 (that heading has trailing text after the colon); they are labelled exclusion here. Conventions: a single categorical value uses '==' with a scalar, a set uses 'in' with a list; present/absent records carry value null except NCT05271916 line 19, where the EGFR variant (T790M) is the value; unit is null for categorical and count variables (including prior_lines). Ages come from the eligibility text only, not the registry age fields. Unclassifiable items are verbatim substrings, one per distinct requirement; the whole line is used when the line is a single requirement. Administrative boilerplate (consent, contraception and childbearing status, compliance, investigator discretion, study-team membership, header lines, the non-mandatory tissue line in NCT07145255) gets neither records nor unclassifiable items. Mapping rule: a requirement goes to a variable when it is a specific instance of that variable's concept (lung-only radiotherapy, anti-tumour Chinese patent medicine, drug-induced ILD, active HBV), with the narrowing in a comment. When it is broader or only adjacent (meningeal metastases of any status, 'evaluable' lesions, WBC, lactation, any prior chemotherapy, prior radiotherapy with no time window, an active second malignancy with no time window), it is unclassifiable. Timed variables need a duration, so untimed versions of the same event are unclassifiable. Conditional criteria: recorded with the condition in a comment when the requirement itself is in schema (NCT07439094 line 7); unclassifiable when the in-schema element is only the trigger and the requirement is outside the schema (squamous with cavitation, HIV with an AIDS-defining infection). OR-alternatives become separate records with comments; NCT06632262 line 16 therefore carries prior_lines == 0 and prior_lines >= 1 for the same cohort. Judgement calls a scorer may want to filter: (a) three 'male and female' phrasings are encoded as sex in [male, female] even though they restrict nothing; (b) four unclassifiable items are exceptions or permissions rather than requirements (NCT06931717 lines 47 and 53, NCT07145255 line 46, and the carve-out sentence in NCT06352008 line 12); they are listed because they change eligibility and the schema cannot attach exceptions, and any record on those lines would invert their meaning. Basket-trial lines (NCT06632262, NCT07439094) are labelled as written, with the cohort or part noted in comments.",
+  "lines": [
+    {
+      "nct": "NCT03872661",
+      "line": 3,
+      "section": "inclusion",
+      "text": "Target population is unresectable stage III non-small cell lung cancer.",
+      "records": [
+        {
+          "polarity": "inclusion",
+          "variable": "histology",
+          "operator": "==",
+          "value": "nsclc",
+          "unit": null,
+          "raw": "non-small cell lung cancer"
+        },
+        {
+          "polarity": "inclusion",
+          "variable": "stage",
+          "operator": "==",
+          "value": "III",
+          "unit": null,
+          "raw": "stage III",
+          "comment": "Stage III as stated (IIIA to IIIC); 'unresectable' has no variable and is listed as unclassifiable."
+        }
+      ],
+      "unclassifiable": [
+        "unresectable"
+      ]
+    },
+    {
+      "nct": "NCT03872661",
+      "line": 6,
+      "section": "inclusion",
+      "text": "Male and female patients aged ≥18 years, < 75 years.",
+      "records": [
+        {
+          "polarity": "inclusion",
+          "variable": "sex",
+          "operator": "in",
+          "value": [
+            "male",
+            "female"
+          ],
+          "unit": null,
+          "raw": "Male and female patients",
+          "comment": "Non-restrictive (both sexes); recorded because the sentence states it."
+        },
+        {
+          "polarity": "inclusion",
+          "variable": "age_years",
+          "operator": ">=",
+          "value": 18,
+          "unit": "years",
+          "raw": "aged ≥18 years"
+        },
+        {
+          "polarity": "inclusion",
+          "variable": "age_years",
+          "operator": "<",
+          "value": 75,
+          "unit": "years",
+          "raw": "< 75 years",
+          "comment": "Strict '<' as written."
+        }
+      ],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT03872661",
+      "line": 12,
+      "section": "inclusion",
+      "text": "Adequate renal function: Serum creatinine ≤ 1.25 x ULN, or ≥ 60 ml/min.",
+      "records": [
+        {
+          "polarity": "inclusion",
+          "variable": "serum_creatinine",
+          "operator": "<=",
+          "value": 1.25,
+          "unit": "x ULN",
+          "raw": "Serum creatinine ≤ 1.25 x ULN",
+          "comment": "OR-alternative to the clearance threshold."
+        },
+        {
+          "polarity": "inclusion",
+          "variable": "creatinine_clearance",
+          "operator": ">=",
+          "value": 60,
+          "unit": "ml/min",
+          "raw": "≥ 60 ml/min",
+          "comment": "Text hangs the value on creatinine, but ml/min means clearance. OR-alternative to the serum creatinine threshold."
+        }
+      ],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT03872661",
+      "line": 17,
+      "section": "exclusion",
+      "text": "Known severe hypersensitivity to IBI308 or any of the excipients of this product.",
+      "records": [],
+      "unclassifiable": [
+        "Known severe hypersensitivity to IBI308 or any of the excipients of this product."
+      ]
+    },
+    {
+      "nct": "NCT03872661",
+      "line": 19,
+      "section": "exclusion",
+      "text": "Prior chemotherapy or radiotherapy.",
+      "records": [],
+      "unclassifiable": [
+        "Prior chemotherapy",
+        "radiotherapy"
+      ]
+    },
+    {
+      "nct": "NCT03872661",
+      "line": 28,
+      "section": "exclusion",
+      "text": "Known history of testing positive for human immunodeficiency virus (HIV) or known acquired immunodeficiency syndrome (AIDS).",
+      "records": [
+        {
+          "polarity": "exclusion",
+          "variable": "hiv",
+          "operator": "present",
+          "value": null,
+          "unit": null,
+          "raw": "Known history of testing positive for human immunodeficiency virus (HIV) or known acquired immunodeficiency syndrome (AIDS)",
+          "comment": "AIDS implies HIV infection, so both alternatives form one record."
+        }
+      ],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT05271916",
+      "line": 5,
+      "section": "inclusion",
+      "text": "Histologically documented, unresectable, inoperable, locally advanced, recurrent or metastatic stage IIIB or IV non-small cell lung cancer (NSCLC);",
+      "records": [
+        {
+          "polarity": "inclusion",
+          "variable": "histology",
+          "operator": "==",
+          "value": "nsclc",
+          "unit": null,
+          "raw": "non-small cell lung cancer (NSCLC)"
+        },
+        {
+          "polarity": "inclusion",
+          "variable": "stage",
+          "operator": "in",
+          "value": [
+            "IIIB",
+            "IV"
+          ],
+          "unit": null,
+          "raw": "stage IIIB or IV",
+          "comment": "'locally advanced, recurrent or metastatic' describe the same IIIB/IV requirement and are not recorded separately; 'unresectable, inoperable' is listed as unclassifiable."
+        }
+      ],
+      "unclassifiable": [
+        "unresectable, inoperable"
+      ]
+    },
+    {
+      "nct": "NCT05271916",
+      "line": 11,
+      "section": "inclusion",
+      "text": "Able to comply with required protocol procedures and able to receive oral medications;",
+      "records": [],
+      "unclassifiable": [
+        "able to receive oral medications"
+      ]
+    },
+    {
+      "nct": "NCT05271916",
+      "line": 18,
+      "section": "exclusion",
+      "text": "Small cell lung cancer (including mixed small cell and non-small cell lung cancer) and squamous cell carcinoma with cavitation;",
+      "records": [
+        {
+          "polarity": "exclusion",
+          "variable": "histology",
+          "operator": "==",
+          "value": "sclc",
+          "unit": null,
+          "raw": "Small cell lung cancer (including mixed small cell and non-small cell lung cancer)",
+          "comment": "Includes mixed small cell and non-small cell histology. The squamous clause is conditional on cavitation and is listed as unclassifiable."
+        }
+      ],
+      "unclassifiable": [
+        "squamous cell carcinoma with cavitation"
+      ]
+    },
+    {
+      "nct": "NCT05271916",
+      "line": 19,
+      "section": "exclusion",
+      "text": "Patients with concurrent EGFR T790M mutation or unknown mutation status or other mutation types;",
+      "records": [
+        {
+          "polarity": "exclusion",
+          "variable": "egfr_mutation",
+          "operator": "present",
+          "value": "T790M",
+          "unit": null,
+          "raw": "concurrent EGFR T790M mutation",
+          "comment": "Specific variant only. The trial requires EGFR L858R, so this must not be read as excluding EGFR-mutant disease in general."
+        }
+      ],
+      "unclassifiable": [
+        "unknown mutation status",
+        "other mutation types"
+      ]
+    },
+    {
+      "nct": "NCT05271916",
+      "line": 21,
+      "section": "exclusion",
+      "text": "Patients with pre-existing meningeal metastases;",
+      "records": [],
+      "unclassifiable": [
+        "Patients with pre-existing meningeal metastases;"
+      ]
+    },
+    {
+      "nct": "NCT05271916",
+      "line": 28,
+      "section": "exclusion",
+      "text": "Pregnant or lactating females;",
+      "records": [
+        {
+          "polarity": "exclusion",
+          "variable": "pregnant",
+          "operator": "present",
+          "value": null,
+          "unit": null,
+          "raw": "Pregnant",
+          "comment": "Lactation has no variable and is listed as unclassifiable."
+        }
+      ],
+      "unclassifiable": [
+        "lactating"
+      ]
+    },
+    {
+      "nct": "NCT06352008",
+      "line": 3,
+      "section": "inclusion",
+      "text": "The subjects voluntarily joined the study, signed the informed consent, and the compliance was good;",
+      "records": [],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT06352008",
+      "line": 12,
+      "section": "exclusion",
+      "text": "Have had or are currently suffering from other malignant tumors within 5 years. The following two conditions can be included: other malignancies treated with a single operation, achieving continuous 5-year disease-free survival (DFS); Cured cervical carcinoma in situ, non-melanoma skin cancer and superficial bladder tumors [Ta (non-invasive tumor), Tis (cancer in situ) and T1 (tumor infiltrating basal membrane)];",
+      "records": [
+        {
+          "polarity": "exclusion",
+          "variable": "days_since_other_malignancy",
+          "operator": "<",
+          "value": 5,
+          "unit": "years",
+          "raw": "Have had or are currently suffering from other malignant tumors within 5 years",
+          "comment": "Carve-outs in the second sentence are listed as unclassifiable."
+        }
+      ],
+      "unclassifiable": [
+        "The following two conditions can be included: other malignancies treated with a single operation, achieving continuous 5-year disease-free survival (DFS); Cured cervical carcinoma in situ, non-melanoma skin cancer and superficial bladder tumors [Ta (non-invasive tumor), Tis (cancer in situ) and T1 (tumor infiltrating basal membrane)]"
+      ]
+    },
+    {
+      "nct": "NCT06352008",
+      "line": 16,
+      "section": "exclusion",
+      "text": "Patients with past or existing heart failure, degree II or higher heart block;",
+      "records": [],
+      "unclassifiable": [
+        "past or existing heart failure",
+        "degree II or higher heart block"
+      ]
+    },
+    {
+      "nct": "NCT06352008",
+      "line": 18,
+      "section": "exclusion",
+      "text": "Occurrence of arteriovenous thrombosis/cancer embolus events within 6 months, such as cerebrovascular accident (including transient ischemic attack, cerebral hemorrhage, cerebral infarction requiring clear diagnosis), vascular embolism (including deep vein thrombosis, arterial thrombosis, pulmonary embolism, etc.);",
+      "records": [
+        {
+          "polarity": "exclusion",
+          "variable": "days_since_cardiac_event",
+          "operator": "<",
+          "value": 6,
+          "unit": "months",
+          "raw": "Occurrence of arteriovenous thrombosis/cancer embolus events within 6 months",
+          "comment": "Only the arterial and cerebrovascular events (stroke, TIA, arterial thrombosis) fit this variable; venous events and tumour emboli are listed as unclassifiable."
+        }
+      ],
+      "unclassifiable": [
+        "vascular embolism (including deep vein thrombosis, arterial thrombosis, pulmonary embolism, etc.)"
+      ]
+    },
+    {
+      "nct": "NCT06352008",
+      "line": 19,
+      "section": "exclusion",
+      "text": "Participated in other drug clinical trials within the past 30 days;",
+      "records": [
+        {
+          "polarity": "exclusion",
+          "variable": "washout_investigational_days",
+          "operator": "<",
+          "value": 30,
+          "unit": "days",
+          "raw": "Participated in other drug clinical trials within the past 30 days"
+        }
+      ],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT06352008",
+      "line": 20,
+      "section": "exclusion",
+      "text": "Within 2 weeks before starting the administration, it has been treated with Chinese patent medicines (including compound Cantharides capsule, Kangai injection, Kanglaite capsule/injection, Aidi injection, Bruceae oil injection/capsule, Xiaoaipingtablet/injection, hualbufatin capsule, etc.) with anti-tumor indications specified in the NMPA approved drug instructions;",
+      "records": [
+        {
+          "polarity": "exclusion",
+          "variable": "washout_systemic_days",
+          "operator": "<",
+          "value": 2,
+          "unit": "weeks",
+          "raw": "Within 2 weeks before starting the administration, it has been treated with Chinese patent medicines",
+          "comment": "Restricted to Chinese patent medicines with approved anti-tumour indications; read as 'anti-tumor treatment' under this variable."
+        }
+      ],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT06632262",
+      "line": 9,
+      "section": "inclusion",
+      "text": "The patient had FGFR2 amplification or overexpression in tumor tissue confirmed by a central laboratory test or a previous test report (previous test report only applied to FGFR2 amplification)",
+      "records": [],
+      "unclassifiable": [
+        "The patient had FGFR2 amplification or overexpression in tumor tissue confirmed by a central laboratory test or a previous test report (previous test report only applied to FGFR2 amplification)"
+      ]
+    },
+    {
+      "nct": "NCT06632262",
+      "line": 13,
+      "section": "inclusion",
+      "text": "Cohort 2 (urothelial carcinoma)",
+      "records": [],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT06632262",
+      "line": 15,
+      "section": "inclusion",
+      "text": "Patients must have the prespecified a central laboratory or previous test report confirming the presence of a specific FGFR3 mutation or overexpression, FGFR2/3 fusion in tumor tissue or blood based on central laboratory test or previous test reports.",
+      "records": [],
+      "unclassifiable": [
+        "Patients must have the prespecified a central laboratory or previous test report confirming the presence of a specific FGFR3 mutation or overexpression, FGFR2/3 fusion in tumor tissue or blood based on central laboratory test or previous test reports."
+      ]
+    },
+    {
+      "nct": "NCT06632262",
+      "line": 16,
+      "section": "inclusion",
+      "text": "No prior (or up to one course of chemotherapy) systemic therapy for advanced urothelial carcinoma, or disease progression more than 12 months after the end of the last prior adjuvant therapy, or disease progression or intolerable toxicity after at least one line of standard of care (per local standard of care or guidelines)",
+      "records": [
+        {
+          "polarity": "inclusion",
+          "variable": "prior_lines",
+          "operator": "==",
+          "value": 0,
+          "unit": null,
+          "raw": "No prior (or up to one course of chemotherapy) systemic therapy for advanced urothelial carcinoma",
+          "comment": "Urothelial cohort only. First of three OR-alternatives; up to one course of chemotherapy is still allowed."
+        },
+        {
+          "polarity": "inclusion",
+          "variable": "prior_lines",
+          "operator": ">=",
+          "value": 1,
+          "unit": null,
+          "raw": "disease progression or intolerable toxicity after at least one line of standard of care",
+          "comment": "Urothelial cohort only. Third OR-alternative; together with the == 0 record the line sets no net limit on prior lines."
+        }
+      ],
+      "unclassifiable": [
+        "disease progression more than 12 months after the end of the last prior adjuvant therapy"
+      ]
+    },
+    {
+      "nct": "NCT06632262",
+      "line": 18,
+      "section": "inclusion",
+      "text": "Histologically or cytologically confirmed metastatic/unresectable non-small cell lung cancer (NSCLC)",
+      "records": [
+        {
+          "polarity": "inclusion",
+          "variable": "histology",
+          "operator": "==",
+          "value": "nsclc",
+          "unit": null,
+          "raw": "non-small cell lung cancer (NSCLC)",
+          "comment": "NSCLC cohort (cohort 3) only."
+        },
+        {
+          "polarity": "inclusion",
+          "variable": "stage",
+          "operator": "in",
+          "value": [
+            "metastatic",
+            "unresectable"
+          ],
+          "unit": null,
+          "raw": "metastatic/unresectable",
+          "comment": "Slash read as OR. 'unresectable' is a resectability state, not a stage label; kept in the list so the allowed set is not narrowed to metastatic."
+        }
+      ],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT06632262",
+      "line": 23,
+      "section": "inclusion",
+      "text": "Patients must have a central laboratory or previous test report confirmingthe FGFR2/3 gene activationng alterations (including FGFR2/3 activating mutations, fusions/rearrangements, or FGFR2 amplifications) or overexpression in tumor tissue or blood based on central laboratory test or previous test reports.",
+      "records": [],
+      "unclassifiable": [
+        "Patients must have a central laboratory or previous test report confirmingthe FGFR2/3 gene activationng alterations (including FGFR2/3 activating mutations, fusions/rearrangements, or FGFR2 amplifications) or overexpression in tumor tissue or blood based on central laboratory test or previous test reports."
+      ]
+    },
+    {
+      "nct": "NCT06738160",
+      "line": 3,
+      "section": "inclusion",
+      "text": "Signed informed consent prior to the implementation of any trial-related procedures;",
+      "records": [],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT06738160",
+      "line": 9,
+      "section": "inclusion",
+      "text": "At least one evaluable non-bone lesion (refer to RECIST1.1);",
+      "records": [],
+      "unclassifiable": [
+        "At least one evaluable non-bone lesion (refer to RECIST1.1);"
+      ]
+    },
+    {
+      "nct": "NCT06738160",
+      "line": 17,
+      "section": "exclusion",
+      "text": "The pathology is small cell lung cancer (SCLC), including lung cancer mixed with SCLC and NSCLC;",
+      "records": [
+        {
+          "polarity": "exclusion",
+          "variable": "histology",
+          "operator": "==",
+          "value": "sclc",
+          "unit": null,
+          "raw": "small cell lung cancer (SCLC), including lung cancer mixed with SCLC and NSCLC",
+          "comment": "Includes mixed SCLC/NSCLC."
+        }
+      ],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT06738160",
+      "line": 31,
+      "section": "exclusion",
+      "text": "Untreated active hepatitis B (defined as HBsAg positive and HBV-DNA copy number detected at the same time greater than the upper limit of normal in the laboratory department of the research center);",
+      "records": [
+        {
+          "polarity": "exclusion",
+          "variable": "hepatitis_b",
+          "operator": "present",
+          "value": null,
+          "unit": null,
+          "raw": "Untreated active hepatitis B",
+          "comment": "Only untreated active HBV (HBsAg positive with HBV DNA above ULN); inactive or treated carriers are not excluded."
+        }
+      ],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT06738160",
+      "line": 34,
+      "section": "exclusion",
+      "text": "Use of any of the following anti-bone metabolizing agents within 6 months prior to enrollment: Parathyroid hormone (PTH) or derivatives; Calcitonin; Osteoprotein; Vaccination with a live vaccine within 30 days prior to the first dose (Cycle 1, Day 1);",
+      "records": [
+        {
+          "polarity": "exclusion",
+          "variable": "washout_live_vaccine_days",
+          "operator": "<",
+          "value": 30,
+          "unit": "days",
+          "raw": "Vaccination with a live vaccine within 30 days prior to the first dose"
+        }
+      ],
+      "unclassifiable": [
+        "Use of any of the following anti-bone metabolizing agents within 6 months prior to enrollment: Parathyroid hormone (PTH) or derivatives; Calcitonin; Osteoprotein"
+      ]
+    },
+    {
+      "nct": "NCT06738160",
+      "line": 38,
+      "section": "exclusion",
+      "text": "Resting ECG has major abnormalities in rhythm, conduction or morphology and severe symptoms that are difficult to control, such as complete left bundle branch block, heart block above degree II, ventricular arrhythmia or atrial fibrillation;",
+      "records": [],
+      "unclassifiable": [
+        "Resting ECG has major abnormalities in rhythm, conduction or morphology and severe symptoms that are difficult to control, such as complete left bundle branch block, heart block above degree II, ventricular arrhythmia or atrial fibrillation;"
+      ]
+    },
+    {
+      "nct": "NCT06931717",
+      "line": 8,
+      "section": "inclusion",
+      "text": "Segmentectomy for tumours ≤2 cm is permitted in patients with poor pulmonary reserve or another major comorbidity that contraindicates lobectomy.",
+      "records": [],
+      "unclassifiable": [
+        "Segmentectomy for tumours ≤2 cm is permitted in patients with poor pulmonary reserve or another major comorbidity that contraindicates lobectomy."
+      ]
+    },
+    {
+      "nct": "NCT06931717",
+      "line": 43,
+      "section": "exclusion",
+      "text": "Diagnosis with another malignancy other than NSCLC that is progressing or requires active treatment.",
+      "records": [],
+      "unclassifiable": [
+        "Diagnosis with another malignancy other than NSCLC that is progressing or requires active treatment."
+      ]
+    },
+    {
+      "nct": "NCT06931717",
+      "line": 47,
+      "section": "exclusion",
+      "text": "Non-melanoma skin cancer that has undergone potentially curative therapy",
+      "records": [],
+      "unclassifiable": [
+        "Non-melanoma skin cancer that has undergone potentially curative therapy"
+      ]
+    },
+    {
+      "nct": "NCT06931717",
+      "line": 53,
+      "section": "exclusion",
+      "text": "Note: Patients who require a brief course of steroids (ex. 3 days in the week before randomisation) or physiologic replacement are allowed to be included in the study.",
+      "records": [],
+      "unclassifiable": [
+        "Note: Patients who require a brief course of steroids (ex. 3 days in the week before randomisation) or physiologic replacement are allowed to be included in the study."
+      ]
+    },
+    {
+      "nct": "NCT06931717",
+      "line": 67,
+      "section": "exclusion",
+      "text": "Any infection requiring hospitalisation or treatment with intravenous anti-infectives within 2 weeks before randomisation.",
+      "records": [],
+      "unclassifiable": [
+        "Any infection requiring hospitalisation or treatment with intravenous anti-infectives within 2 weeks before randomisation."
+      ]
+    },
+    {
+      "nct": "NCT06931717",
+      "line": 74,
+      "section": "exclusion",
+      "text": "Patients who are, or have an immediate family member who is, a member of the clinical study team, unless prior approval has been obtained from the sponsor (ETOP IBCSG Partners Foundation).",
+      "records": [],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT07073365",
+      "line": 6,
+      "section": "inclusion",
+      "text": "Histologically or cytologically confirmed diagnosis of non-small cell lung cancer (NSCLC).",
+      "records": [
+        {
+          "polarity": "inclusion",
+          "variable": "histology",
+          "operator": "==",
+          "value": "nsclc",
+          "unit": null,
+          "raw": "non-small cell lung cancer (NSCLC)"
+        }
+      ],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT07073365",
+      "line": 14,
+      "section": "inclusion",
+      "text": "Ability to understand and willingness to provide written informed consent.",
+      "records": [],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT07073365",
+      "line": 18,
+      "section": "exclusion",
+      "text": "Participants will be excluded if they meet any of the following criteria:",
+      "records": [],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT07073365",
+      "line": 20,
+      "section": "exclusion",
+      "text": "Radiologic or clinical evidence of progressive disease during first-line osimertinib-chemotherapy.",
+      "records": [],
+      "unclassifiable": [
+        "Radiologic or clinical evidence of progressive disease during first-line osimertinib-chemotherapy."
+      ]
+    },
+    {
+      "nct": "NCT07073365",
+      "line": 24,
+      "section": "exclusion",
+      "text": "Active second malignancy requiring concurrent treatment.",
+      "records": [],
+      "unclassifiable": [
+        "Active second malignancy requiring concurrent treatment."
+      ]
+    },
+    {
+      "nct": "NCT07073365",
+      "line": 25,
+      "section": "exclusion",
+      "text": "Any condition that, in the opinion of the investigator, would interfere with study participation or interpretation of results.",
+      "records": [],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT07145255",
+      "line": 5,
+      "section": "inclusion",
+      "text": "Female patients must be at least 2 years postmenopausal (defined as 2 years without menses), surgically sterile (at least 6 months prior to dosing; must be documented) or patients of childbearing potential under the following conditions:",
+      "records": [],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT07145255",
+      "line": 28,
+      "section": "inclusion",
+      "text": "Availability of a tumor tissue sample (formalin-fixed paraffin-embedded [FFPE]) must be confirmed if feasible. Patients without tumor sample may be eligible with medical monitor approval. Tumor biopsies are not required and should not be performed to assess eligibility.",
+      "records": [],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT07145255",
+      "line": 34,
+      "section": "inclusion",
+      "text": "Absolute neutrophil count (ANC) ≥ 1500/uL",
+      "records": [
+        {
+          "polarity": "inclusion",
+          "variable": "anc",
+          "operator": ">=",
+          "value": 1500,
+          "unit": "/uL",
+          "raw": "Absolute neutrophil count (ANC) ≥ 1500/uL"
+        }
+      ],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT07145255",
+      "line": 46,
+      "section": "exclusion",
+      "text": "Non-melanoma skin cancer considered completely cured;",
+      "records": [],
+      "unclassifiable": [
+        "Non-melanoma skin cancer considered completely cured;"
+      ]
+    },
+    {
+      "nct": "NCT07145255",
+      "line": 56,
+      "section": "exclusion",
+      "text": "Acquired immunodeficiency syndrome (AIDs)-defining opportunistic infection within 6 months of the start of screening",
+      "records": [],
+      "unclassifiable": [
+        "Acquired immunodeficiency syndrome (AIDs)-defining opportunistic infection within 6 months of the start of screening"
+      ]
+    },
+    {
+      "nct": "NCT07145255",
+      "line": 66,
+      "section": "exclusion",
+      "text": "Active ocular surface disease at screening, including confluent superficial keratitis, cornea epithelial defect, corneal ulcer or stromal opacity or any components of the ophthalmologic history which, in the investigator's opinion, may place the patient at significant risk. Cataracts alone are not an exclusion criterion.",
+      "records": [],
+      "unclassifiable": [
+        "Active ocular surface disease at screening, including confluent superficial keratitis, cornea epithelial defect, corneal ulcer or stromal opacity or any components of the ophthalmologic history which, in the investigator's opinion, may place the patient at significant risk. Cataracts alone are not an exclusion criterion."
+      ]
+    },
+    {
+      "nct": "NCT07439094",
+      "line": 3,
+      "section": "inclusion",
+      "text": "Males and females ≥ 19-year-old",
+      "records": [
+        {
+          "polarity": "inclusion",
+          "variable": "sex",
+          "operator": "in",
+          "value": [
+            "male",
+            "female"
+          ],
+          "unit": null,
+          "raw": "Males and females",
+          "comment": "Non-restrictive (both sexes); recorded because the sentence states it."
+        },
+        {
+          "polarity": "inclusion",
+          "variable": "age_years",
+          "operator": ">=",
+          "value": 19,
+          "unit": "years",
+          "raw": "≥ 19-year-old"
+        }
+      ],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT07439094",
+      "line": 4,
+      "section": "inclusion",
+      "text": "Part 1 : Solid tumors including NSCLC for which standard therapy has failed or was not tolerated, and no other effective therapy exists",
+      "records": [
+        {
+          "polarity": "inclusion",
+          "variable": "histology",
+          "operator": "==",
+          "value": "solid tumor",
+          "unit": null,
+          "raw": "Solid tumors including NSCLC",
+          "comment": "Part 1 only. Any solid tumour qualifies; NSCLC is one example, so 'nsclc' would be too narrow."
+        },
+        {
+          "polarity": "inclusion",
+          "variable": "prior_lines",
+          "operator": ">=",
+          "value": 1,
+          "unit": null,
+          "raw": "standard therapy has failed or was not tolerated",
+          "comment": "Part 1 only. Count implied by failure or intolerance of standard therapy, not stated as a number."
+        }
+      ],
+      "unclassifiable": [
+        "no other effective therapy exists"
+      ]
+    },
+    {
+      "nct": "NCT07439094",
+      "line": 7,
+      "section": "inclusion",
+      "text": "In all parts of the study, subjects with NSCLC with documented actionable genetic alterations must have failed at least 1 line of country-level approved targeted therapies",
+      "records": [
+        {
+          "polarity": "inclusion",
+          "variable": "prior_lines",
+          "operator": ">=",
+          "value": 1,
+          "unit": null,
+          "raw": "must have failed at least 1 line of country-level approved targeted therapies",
+          "comment": "Conditional: applies only to NSCLC with documented actionable alterations; the line must be approved targeted therapy, which no variable captures."
+        }
+      ],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT07439094",
+      "line": 9,
+      "section": "inclusion",
+      "text": "Documented progressive and measurable disease as defined by RECIST 1.1",
+      "records": [
+        {
+          "polarity": "inclusion",
+          "variable": "measurable_disease",
+          "operator": "present",
+          "value": null,
+          "unit": null,
+          "raw": "measurable disease as defined by RECIST 1.1",
+          "comment": "The 'documented progressive' requirement has no variable and is listed as unclassifiable."
+        }
+      ],
+      "unclassifiable": [
+        "Documented progressive"
+      ]
+    },
+    {
+      "nct": "NCT07439094",
+      "line": 14,
+      "section": "exclusion",
+      "text": "Subject has received radiation therapy to the lung < 6 months prior to the first dose of study drug",
+      "records": [
+        {
+          "polarity": "exclusion",
+          "variable": "washout_radiotherapy_days",
+          "operator": "<",
+          "value": 6,
+          "unit": "months",
+          "raw": "received radiation therapy to the lung < 6 months prior to the first dose of study drug",
+          "comment": "Lung-directed radiotherapy only; other sites are not restricted by this line."
+        }
+      ],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT07439094",
+      "line": 21,
+      "section": "exclusion",
+      "text": "History of drug induced interstitial lung disease",
+      "records": [
+        {
+          "polarity": "exclusion",
+          "variable": "interstitial_lung_disease",
+          "operator": "present",
+          "value": null,
+          "unit": null,
+          "raw": "History of drug induced interstitial lung disease",
+          "comment": "Only drug-induced ILD history; other ILD is not excluded by this line."
+        }
+      ],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT07472478",
+      "line": 3,
+      "section": "inclusion",
+      "text": "Age Range: Males or females aged 18 years or older.",
+      "records": [
+        {
+          "polarity": "inclusion",
+          "variable": "sex",
+          "operator": "in",
+          "value": [
+            "male",
+            "female"
+          ],
+          "unit": null,
+          "raw": "Males or females",
+          "comment": "Non-restrictive (both sexes); recorded because the sentence states it."
+        },
+        {
+          "polarity": "inclusion",
+          "variable": "age_years",
+          "operator": ">=",
+          "value": 18,
+          "unit": "years",
+          "raw": "aged 18 years or older",
+          "comment": "No upper limit in the text; the registry's 80-year maximum is not stated here."
+        }
+      ],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT07472478",
+      "line": 8,
+      "section": "inclusion",
+      "text": "Measurable Disease: At least one measurable target lesion as per RECIST v1.1. Lesions previously treated with radiotherapy or other local-regional therapies cannot be considered target lesions unless clear progression has been documented post-radiotherapy. At baseline, the lesion must be ≥10mm in the longest diameter (≥15mm in short axis for lymph nodes) on CT or MRI and be suitable for accurate repeated measurement per RECIST v1.1.",
+      "records": [
+        {
+          "polarity": "inclusion",
+          "variable": "measurable_disease",
+          "operator": "present",
+          "value": null,
+          "unit": null,
+          "raw": "At least one measurable target lesion as per RECIST v1.1",
+          "comment": "The remaining sentences restate RECIST measurability rules (irradiated lesions, size thresholds), not separate requirements."
+        }
+      ],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT07472478",
+      "line": 36,
+      "section": "exclusion",
+      "text": "Hematological Abnormalities: Total white blood cell (WBC) count > 10.0 × 10\\^9/L or < 1.0 × 10\\^9/L at screening.",
+      "records": [],
+      "unclassifiable": [
+        "Hematological Abnormalities: Total white blood cell (WBC) count > 10.0 × 10\\^9/L or < 1.0 × 10\\^9/L at screening."
+      ]
+    },
+    {
+      "nct": "NCT07472478",
+      "line": 41,
+      "section": "exclusion",
+      "text": "Recent Trial Participation: Participation in any drug clinical trial within 6 months prior to screening.",
+      "records": [
+        {
+          "polarity": "exclusion",
+          "variable": "washout_investigational_days",
+          "operator": "<",
+          "value": 6,
+          "unit": "months",
+          "raw": "Participation in any drug clinical trial within 6 months prior to screening"
+        }
+      ],
+      "unclassifiable": []
+    },
+    {
+      "nct": "NCT07472478",
+      "line": 62,
+      "section": "exclusion",
+      "text": "History of Epilepsy: Previous history of epilepsy.",
+      "records": [],
+      "unclassifiable": [
+        "History of Epilepsy: Previous history of epilepsy."
+      ]
+    },
+    {
+      "nct": "NCT07472478",
+      "line": 77,
+      "section": "exclusion",
+      "text": "Active Hepatitis B or active Hepatitis C.",
+      "records": [
+        {
+          "polarity": "exclusion",
+          "variable": "hepatitis_b",
+          "operator": "present",
+          "value": null,
+          "unit": null,
+          "raw": "Active Hepatitis B",
+          "comment": "Active infection only; carriers on antiviral therapy are allowed (line 78)."
+        },
+        {
+          "polarity": "exclusion",
+          "variable": "hepatitis_c",
+          "operator": "present",
+          "value": null,
+          "unit": null,
+          "raw": "active Hepatitis C",
+          "comment": "Active infection only; carriers on antiviral therapy are allowed (line 78)."
+        }
+      ],
+      "unclassifiable": []
+    }
+  ]
+}
