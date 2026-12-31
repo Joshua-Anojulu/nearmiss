@@ -45,12 +45,12 @@ const Nearmiss = (() => {
     return data.trials.map(([nct, title, phase, sponsor, lines, rows]) => ({
       nct, title, phase, sponsor, lines,
       rules: rows.map(([line, section, variable, kind, said, value, unit, from, to, op, asked, askedUnit, months, covers,
-        halfLives, longer, refused]) => {
+        halfLives, longer, refused, either]) => {
         const [name, label, sigma] = data.variables[variable];
         return {line, section: section ? "exclusion" : "inclusion", variable: name, label, sigma, kind: KINDS[kind || 0],
           said: data.ops[said], value, unit: unit || "", from, to, op: data.ops[op], asked: asked ?? null,
           askedUnit: askedUnit || unit || "", months: months || 0, covers: covers || 0, halfLives: halfLives || 0,
-          halfLifeRule: halfLives ? (longer ? "longer" : "shorter") : "", refused: refused ? data.reasons[refused] : ""};
+          halfLifeRule: halfLives ? (longer ? "longer" : "shorter") : "", refused: refused ? data.reasons[refused] : "", either: Boolean(either)};
       }),
     }));
   }
@@ -126,8 +126,21 @@ const Nearmiss = (() => {
   const STATUS = {fixed: "ruled out", mutable: "hinges", timed: "dated"};
   const movesWithTime = v => v === "age_years" || v in COURSES || v in EVENT;
 
+  /* "Creatinine ≤ 1.5 x ULN or creatinine clearance ≥ 50": a limit that is not
+     met stops counting if the other one is. */
+  const EITHER_OF = {serum_creatinine: "creatinine_clearance", creatinine_clearance: "serum_creatinine", ecog: "karnofsky", karnofsky: "ecog"};
+  function oneOfTwoIsEnough(rules, outcomes) {
+    rules.forEach((rule, i) => {
+      if (!rule.either || outcomes[i].result !== "fail") return;
+      const other = outcomes.filter((_, j) => rules[j].either && rules[j].line === rule.line && rules[j].variable === EITHER_OF[rule.variable]).map(o => o.result);
+      if (other.includes("pass")) outcomes[i] = pass(outcomes[i].have, {instead: true});
+      else if (!other.length || other.includes("unknown")) outcomes[i] = unknown("one of two ways to meet this, and the other could not be read");
+    });
+  }
+
   function verdict(trial, patient, today) {
     const outcomes = trial.rules.map(r => evaluate(r, patient, today));
+    oneOfTwoIsEnough(trial.rules, outcomes);
     const failed = kind => outcomes.some(o => o.result === "fail" && o.kind === kind);
     let status = failed("fixed") ? "fixed" : failed("mutable") ? "mutable" : failed("timed") ? "timed" : "";
     let opens = null;

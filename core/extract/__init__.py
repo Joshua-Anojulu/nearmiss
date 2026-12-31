@@ -29,7 +29,7 @@ from ..criteria import Line, split
 from ..schema import Criterion
 from .disease import (brain_records, driver_records, histology_records, marker_records, metastasis_records,
                       operation_records, prior_line_records, stage_records, stage_values)
-from .measures import age_records, clearance_by_unit, ecog_records, lab_records
+from .measures import age_records, clearance_by_unit, ecog_records, lab_records, mark_either
 from .model import DEFAULT_MODEL, ClaudeExtractor, parse_model_output, response_text
 from .timing import except_named, timed_records
 from .title import title_records
@@ -51,6 +51,7 @@ def extract_line(line: Line) -> list[Criterion]:
         key = (record.variable, record.operator, json.dumps(record.value, sort_keys=True),
                json.dumps(record.qualifier))
         unique.setdefault(key, record)
+    mark_either(line, list(unique.values()))
     for record in unique.values():
         record.line = line.number
     return list(unique.values())

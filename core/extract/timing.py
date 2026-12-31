@@ -35,7 +35,7 @@ EVENTS = [
      r"|invasive\s+(?:cancer|malignan)"),
     ("washout_systemic_days",
      r"chemotherap|systemic|anti[\s-]?cancer|anti[\s-]?tumou?r|anti[\s-]?neoplastic|immunotherap|targeted|\bTKIs?\b|tyrosine\s+kinase"
-     r"|inhibitor|antibod|biologic|endocrine|hormonal|cell(?:ular)?[- ]therap"
+     r"|inhibitor|antibod|\bADCs?\b|biologic|endocrine|hormonal|cell(?:ular)?[- ]therap"
      # agents named by drug: "Osimertinib no longer than 10 weeks before ..."
      r"|\b[a-z]{3,}(?:nib|mab|lisib|ciclib|parib)\b|docetaxel|pemetrexed|carboplatin|cisplatin|oxaliplatin"
      r"|paclitaxel|gemcitabine|vinorelbine|etoposide|irinotecan|topotecan|FOLFIRINOX"
@@ -145,7 +145,9 @@ SYSTEMIC_CLASSES = [
     # Not after a hyphen: "checkpoint-targeted agents" are checkpoint inhibitors.
     ("targeted", r"\bTKIs?\b|tyrosine\s+kinase|small[- ]molecule|(?<!-)\btargeted|kinase\s+inhibitor|osimertinib|gefitinib"
                  r"|erlotinib|afatinib|alectinib|lorlatinib|crizotinib|sotorasib|adagrasib"),
-    ("antibody", r"antibod|\bADCs?\b|antibody[- ]drug|monoclonal|biologic|bevacizumab|ramucirumab|amivantamab"
+    # An antibody that carries chemotherapy is no checkpoint inhibitor, although it is an antibody.
+    ("adc", r"\bADCs?\b|antibody[- ]drug"),
+    ("antibody", r"antibod(?:y|ies)?(?!y?[- ]drug)|monoclonal|biologic|bevacizumab|ramucirumab|amivantamab"
                  r"|anti-?angiogen|long\s+half[- ]li(?:fe|ves)"),
     ("hormonal", r"hormon(?:e|al)\s+therap|hormonal|endocrine|anti-?estrogen|aromatase|tamoxifen|fulvestrant"
                  r"|anti-?androgen|enzalutamide|abiraterone|\bLHRH|\bGnRH"),
@@ -191,7 +193,7 @@ _EXCEPTION_PAREN = re.compile(r"\(\s*(?:except|excluding|other\s+than|unless|not
 _INLINE_EXCEPTION = re.compile(r"\b(?:other\s+than|except(?:\s+for)?|excluding|apart\s+from|not\s+including)\s+[^,;()]{0,60}", re.I)
 
 _SKIP_CLAUSE = re.compile(
-    r"contracept|birth\s+control|pregnan|sperm|breast-?feed|lactat|menopaus|amenorrh|childbearing|\bdonat", re.I)
+    r"contracept|birth\s+control|father\w*\s+(?:a\s+)?child|pregnan|sperm|breast-?feed|lactat|menopaus|amenorrh|childbearing|\bdonat", re.I)
 _RADIATION_HARM = re.compile(r"radiation[- ](?:pneumonitis|induced|dermatitis|fibrosis|recall|toxicit|necrosis)", re.I)
 _OTHER_CANCER = re.compile(
     r"history\s+of\s+(?:a\s+|an\s+)?(?:prior|previous|another|other|invasive)|prior\s+(?:lung\s+)?cancer"
@@ -270,6 +272,10 @@ _SEPARATOR = re.compile(r",|;|\band/or\b|\bor\b|\band\b|/(?=\s*[A-Za-z])", re.I)
 _EVENT_CUE = dict(EVENTS)
 
 
+# "Another clinical study with a cytotoxic, investigational product (IP) or": the list goes on.
+_WHAT_A_STUDY_TESTS = re.compile(r"(?:trials?|stud(?:y|ies)|research)\s+(?:of|with|using|for)\s+(?:[\w-]+\s+){0,8}[\w-]+\s*$", re.I)
+
+
 def _items(text: str) -> list[str]:
     """Split a list of treatments at commas, "or" and "and", outside brackets.
     Words after "a trial of another drug or ..." stay with the trial: "biologic
@@ -282,8 +288,8 @@ def _items(text: str) -> list[str]:
     pieces.append(text[start:])
     merged: list[str] = []
     for piece in pieces:
-        if merged and re.search(r"(?:trials?|stud(?:y|ies)|research)\s+(?:of|with|using|for)\s+(?:[\w-]+\s+){0,3}[\w-]+\s*$",
-                                merged[-1], re.I):
+        if merged and _WHAT_A_STUDY_TESTS.search(outside_brackets(merged[-1])) \
+                and not re.match(r"\s*(?:receipt|received|receiving|prior|previous|treat)", piece, re.I):
             merged[-1] = merged[-1] + " or " + piece
         else:
             merged.append(piece)
@@ -346,7 +352,8 @@ def _local(segment: str) -> tuple[str, str]:
     if stack:
         return segment[stack[-1] + 1:], segment[:stack[0]]
     colon = outside_brackets(segment).rfind(":")
-    if colon != -1 and segment[colon + 1:].strip():
+    # The list may also stand before it: "Targeted drugs, palliative radiation: at least 2 weeks".
+    if colon != -1 and segment[colon + 1:].strip() and (_content_words(segment[colon + 1:]) or _FOLLOWING.search(segment[:colon])):
         return segment[colon + 1:], segment[:colon]
     return segment, ""
 
@@ -373,14 +380,16 @@ def _find_events(local: str, subject: str, segment: str, before: str, after: str
         # events in the list after the colon, or nowhere on this line.
         listed = after.split(":", 1)[1] if ":" in after else ""
         return _events_from(re.split(r";|\.\s", listed, maxsplit=1)[0][:200])
-    events = _events_from(local)
-    if events:
-        return events
     phrase = _AFTER_EVENT.match(after)
     after_phrase = re.split(r"[();]|\.\s", after[phrase.end():], maxsplit=1)[0][:100] if phrase else ""
-    events = _events_from(after_phrase)
-    if events:
-        return events
+    # "2 weeks since last radiotherapy, or 6 weeks since last systemic therapy
+    # with nitrosoureas": what the six weeks count from stands behind them.
+    said_after = re.match(r"\W{0,3}since\s+(?:the\s+)?(?:last|final|completion|end)\b", after, re.I)
+    here, behind = _events_from(local), _events_from(after_phrase)
+    if said_after and behind and "days_since_other_malignancy" not in here:
+        return behind
+    if here or behind:
+        return here or behind
     agents = _FOR_AGENTS.match(after)
     if agents:
         events = _events_from(agents.group(1))
@@ -410,6 +419,15 @@ def _find_events(local: str, subject: str, segment: str, before: str, after: str
         if _weak(tail):
             return {"washout_systemic_days": [tail]}
     return {}
+
+
+# "... within 14 days, with the exception of osimertinib, which may continue."
+_EXEMPT_DRUG = re.compile(r"\b(?:except(?:\s+for|ion\s+of)?|excluding|other\s+than|apart\s+from)\s+(?:the\s+)?(?:[\w-]+\s+){0,2}?"
+                          r"(?:(EGFR|ALK|KRAS)[- ]?(?:TKIs?|inhibitors?)|([a-z]{3,}(?:nib|mab|platin|taxel|trexed))\b)", re.I)
+
+
+def _exempt_drugs(clause: str) -> list[str]:
+    return [f"except:specific:{(m.group(1) or '').upper() or m.group(2).lower()}" for m in _EXEMPT_DRUG.finditer(clause)]
 
 
 def _strip_exceptions(text: str) -> str:
@@ -626,7 +644,8 @@ def timed_records(line: Line) -> list[Criterion]:
                     seen.add(key)
                     record = Criterion(line.section, event, op, clean_number(value),
                                        _plural(unit), clause.strip(" ;."), confidence, source="rules")
-                    record.qualifier = qualifier
+                    exempt = _exempt_drugs(clause) if event == "washout_systemic_days" else []
+                    record.qualifier = (qualifier or []) + exempt or None
                     record.half_lives, record.half_life_rule = half_lives, rule
                     out.append(record)
     # "Radiotherapy within 2 weeks (palliative radiation ... within 7 days)": a

@@ -2,7 +2,7 @@
  "judged": "2026-12-31",
  "seed": 20270102,
  "as_of": "2026-11-07",
- "build": "the build in this repository; no reading rule has changed since",
+ "build": "before the fixes this sample led to",
  "items": [
   {
    "patient": "marcus",

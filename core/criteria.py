@@ -18,6 +18,19 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+# The registry escapes its markdown. Most of that was undone when the trials were
+# saved; what was left ("1500/mm\^3", "II \& IIIA", one "\times") is undone here.
+_ESCAPED = re.compile(r"\\([^\w\s]| )")
+# Sponsors in China often type full-width signs. "Phase Ib：" is a label only to
+# somebody who knows that the colon is one.
+_FULL_WIDTH = str.maketrans("：；，、（）．。％＜＞＝≧≦", ":;,,()..%<>=≥≤")
+
+
+def _plain(text: str) -> str:
+    text = _ESCAPED.sub(r"\1", text.replace("\\times", "×"))
+    return re.sub(r"(?m)^(\s*\d{1,2})、", r"\1.", text).translate(_FULL_WIDTH)
+
+
 _HEADING = re.compile(
     r"^\W*(?:key\s+|main\s+|general\s+|additional\s+|specific\s+)?"
     r"(inclusion|exclusion|eligibility)\b[^.]{0,60}?(?:criteria|criterion)?\W*$", re.I)
@@ -132,7 +145,7 @@ def split(nct: str, criteria: str) -> list[Line]:
     scope = ""           # "part" or "other" under a heading for some participants only
     scope_text = ""
     parents: list[dict] = []
-    for number, raw in enumerate(criteria.split("\n"), start=1):
+    for number, raw in enumerate(_plain(criteria).split("\n"), start=1):
         stripped = raw.strip()
         if not stripped:
             # Bullets at the same indent as an unbulleted introducer only count

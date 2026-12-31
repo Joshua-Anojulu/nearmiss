@@ -25,9 +25,9 @@ def clean_number(value: float):
 # Comparators read from the text immediately before a number. Order matters:
 # the two-word forms have to be tried before the single symbols they contain.
 _BEFORE = [
-    (r"(?:≥|>=|=>|>\s*/\s*=|at\s+least|no\s+less\s+than|not\s+less\s+than|minimum(?:\s+of)?|"
+    (r"(?:≥|>=|=>|>\s*/\s*=|at\s+least|(?:no|not)\s+(?:less|lower|fewer|shorter)\s+than|not\s+below|minimum(?:\s+of)?|"
      r"greater\s+than\s+or\s+equal\s+to|more\s+than\s+or\s+equal\s+to|equal\s+to\s+or\s+(?:greater|more)\s+than)\s*$", ">="),
-    (r"(?:≤|<=|=<|<\s*/\s*=|no\s+more\s+than|not\s+more\s+than|no\s+longer\s+than|not\s+longer\s+than|not\s+(?:to\s+)?exceed(?:ing)?|up\s+to|at\s+most|"
+    (r"(?:≤|<=|=<|<\s*/\s*=|(?:no|not)\s+(?:more|greater|higher|larger|longer)\s+than|not\s+(?:above|over)|not\s+(?:to\s+)?exceed(?:ing)?|up\s+to|at\s+most|"
      r"maximum(?:\s+of)?|less\s+than\s+or\s+equal\s+to|equal\s+to\s+or\s+less\s+than)\s*$", "<="),
     (r"(?:within\s+the\s+(?:shorter|longer|lesser|greater)\s+of\s+[^;]{0,40}?\bor|"
      r"within(?:\s+the\s+(?:last|past|previous|preceding))?|in\s+the\s+(?:last|past|previous|preceding)|"
@@ -53,13 +53,19 @@ def comparator(before: str, after: str = "") -> str | None:
     return None
 
 
-UNIT = (r"(?:\s*(?:x|×|\*)\s*10\s*\\?\^?\s*\(?\s*9\s*\)?\s*(?:cells\s*)?/\s*L"
-        r"|\s*(?:x|×|\*)?\s*109\s*/\s*L"
-        r"|\s*(?:x|×|\*)\s*10\s*\\?\^?\s*3\s*(?:cells\s*)?/\s*(?:µL|uL|mcL|mm3|mm\^3|mm³|microliter)"
-        r"|\s*(?:cells\s*)?/\s*(?:µL|uL|mcL|mm3|mm\^3|mm³|cmm|microliter)"
-        r"|\s*g\s*/\s*dL|\s*g\s*/\s*L|\s*mmol\s*/\s*L|\s*µmol\s*/\s*L|\s*umol\s*/\s*L|\s*mg\s*/\s*dL"
+# "/mm3" in all its spellings, a cubic millimetre being a microlitre. The mu is
+# the micro sign in some texts and the Greek letter in others.
+_MICROLITRE = r"(?:[uµμ]L|mcL|microl(?:it(?:er|re)s?)?\b|mm\s*\^?\s*[3³]|cmm|cubic\s+millimet(?:er|re)s?)"
+_PER = r"(?:/|\bper\b)\s*"
+_TIMES = r"(?:x|×|х|\*)"                            # the third one is a Cyrillic letter
+UNIT = (r"(?:\s*" + _TIMES + r"\s*10\s*\^?\s*\(?\s*[9⁹]\s*\)?\s*(?:cells\s*)?/\s*L"
+        r"|\s*" + _TIMES + r"?\s*109\s*(?:cells\s*)?/\s*L"
+        r"|\s*" + _TIMES + r"\s*10\s*\^?\s*[3³]\s*(?:cells\s*)?/\s*" + _MICROLITRE +
+        r"|\s*(?:cells?\s*|platelets\s*)?" + _PER + _MICROLITRE +
+        r"|\s*mm\s*\^?\s*[3³]"
+        r"|\s*g\s*/\s*dL|\s*g\s*/\s*L|\s*grams?\s+per\s+lit(?:er|re)|\s*mmol\s*/\s*L|\s*[uµμ]mol\s*/\s*L|\s*mg\s*/\s*d?L"
         r"|\s*mL\s*/\s*min(?:\s*/\s*1\.73\s*m(?:2|²|\^2))?"
-        r"|\s*(?:x|×|\*|times)\s*(?:the\s+)?(?:institutional\s+)?(?:upper\s+limit\s+of\s+(?:the\s+)?normal|ULN)(?:\s*\(ULN\))?"
+        r"|\s*(?:" + _TIMES + r"|times)\s*(?:the\s+)?(?:institutional\s+)?(?:upper\s+limit\s+of\s+(?:the\s+)?normal|ULN)(?:\s*\(ULN\))?"
         r"|\s*ULN"
         r"|\s*%|\s*percent|\s*ms(?:ec)?\b"
         r"|\s*(?:days?|weeks?|wks?|months?|years?|yrs?)\b)?")

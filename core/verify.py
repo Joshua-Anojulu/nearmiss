@@ -15,6 +15,9 @@ against the sentence, field by field, without a model:
               "within 4 weeks" is "<", and a record saying ">=" must fail
   negation    does a "present" record contradict a "no"/"without" in front of
               its subject, or an "absent" record lack one?
+  sense       could anybody have meant it? A neutrophil count of 1500 billion
+              per litre, or a trial that turns people away for a good one, is
+              a slip in the text or in the reading
 
 Every check is a vote. A record is verified only if every vote passes, and an
 unverified record is excluded from matching: it becomes "unknown" for the
@@ -37,7 +40,7 @@ from __future__ import annotations
 import re
 
 from .criteria import ALTERNATIVES, split
-from .schema import PRESENCE, Criterion, VARIABLES, validate
+from .schema import EITHER_OF, LESS_IS_BETTER, MORE_IS_BETTER, POSSIBLE, PRESENCE, Criterion, VARIABLES, validate
 from .units import normalise
 
 LAB_LIKE = {"anc", "platelets", "hemoglobin", "creatinine_clearance", "serum_creatinine",
@@ -47,8 +50,8 @@ LAB_LIKE = {"anc", "platelets", "hemoglobin", "creatinine_clearance", "serum_cre
 # Independent of extract.py on purpose; see the module docstring.
 _OPS_BEFORE = (
     ("<", r"within\s+(?:at\s+least|a\s+minimum\s+of|a\s+(?:period|time|window)\s+of)\s*$"),
-    (">=", r"(?:≥|>=|=>|>\s*/\s*=|at least|no less than|not less than|minimum(?: of)?|greater than or equal to|more than or equal to)\s*$"),
-    ("<=", r"(?:≤|<=|=<|<\s*/\s*=|no more than|not more than|no longer than|not longer than|not (?:to )?exceed(?:ing)?|up to|at most|maximum(?: of)?|less than or equal to)\s*$"),
+    (">=", r"(?:≥|>=|=>|>\s*/\s*=|at least|n(?:o|ot) (?:less|lower|fewer) than|not below|minimum(?: of)?|greater than or equal to|more than or equal to)\s*$"),
+    ("<=", r"(?:≤|<=|=<|<\s*/\s*=|n(?:o|ot) (?:more|longer|greater|higher|larger) than|not (?:above|over)|not (?:to )?exceed(?:ing)?|up to|at most|maximum(?: of)?|less than or equal to|equals? to or (?:less|lower) than)\s*$"),
     ("<", r"(?:within the (?:shorter|longer|lesser|greater) of [^;]{0,40}?\bor|within(?: the (?:last|past|previous|preceding))?|in the (?:last|past|previous|preceding)|<|less than|lower than|below|under|fewer than|shorter than)\s*$"),
     (">", r"(?:>|greater than|more than|higher than|above|over|exceed(?:s|ing)?|longer than)\s*$"),
 )
@@ -142,6 +145,7 @@ _NEGATION = re.compile(r"\b(?:no|not|without|negative|wild[- ]?type|absence|abse
 # states 18 years, so it grounds a record saying 18 years since surgery. The
 # number is an age. Three such records put a patient's opening dates in 2043.
 _AGE_BEFORE = re.compile(r"\b(?:age[ds]?|adults?)\b[^.;]{0,25}$", re.I)
+_ADULTS_FROM = re.compile(r"\b(?:patients?|participants?|subjects?|persons?|people|men|women)\s*(?:aged\s*)?(?:≥|>|at\s+least|over)\s*$", re.I)
 _AGE_AFTER = re.compile(r"^\s*-?\s*(?:years?|yrs?)?\s*-?\s*(?:old\b|of\s+age\b|or\s+(?:older|above|over)\b)", re.I)
 
 
@@ -183,8 +187,8 @@ def _cue_positions(variable: str, text: str) -> list[int]:
 _UNIT_FAMILY = (
     ("clearance", r"m[lL]\s*/\s*min"),
     ("uln", r"ULN|upper\s+limit"),
-    ("count", r"10\s*\\?\^?\s*\(?\s*[39]|109\s*/|/\s*(?:µL|uL|mcL|mm3|mm\^3|mm³|cmm|microliter|L\b)|cells"),
-    ("mass_conc", r"g\s*/\s*dL|g\s*/\s*L|mg\s*/\s*dL|mmol\s*/\s*L|µmol\s*/\s*L|umol\s*/\s*L"),
+    ("count", r"(?-i:G)\s*/\s*L|10\s*\^?\s*\(?\s*[39³⁹]|109\s*/|(?:/|per\b)\s*(?:[uµμ]L|mcL|mm\s*\^?[3³]|cmm|cubic|microl|L\b)|cells"),
+    ("mass_conc", r"m?g\s*/\s*d?L|mmol\s*/\s*L|[uµμ]mol\s*/\s*L|grams?\s+per"),
     ("percent", r"%|percent"),
     ("ms", r"\bms(?:ec)?\b"),
     ("time", r"\b(?:days?|weeks?|wks?|months?|years?|yrs?)\b|half[- ]?li"),
@@ -366,6 +370,65 @@ def verify_title(record: Criterion, title: str) -> tuple[bool, list[str]]:
     return not reasons, reasons
 
 
+def _offered_as_either(variable: str, line_text: str) -> bool:
+    """Is this limit one of two ways to qualify, "A or B"? The extractor asks one
+    pattern; this takes the line apart into clauses and looks between the names."""
+    for clause in re.split(r";|\.\s|\band\b(?!\s*/\s*or)", line_text, flags=re.I):
+        # "Creatinine clearance" does not name the creatinine, nor "Karnofsky performance status" the ECOG score.
+        named = {v: [p for p in _cue_positions(v, clause)
+                     if not (v == "serum_creatinine" and re.match(r"\w+\s*(?:clearance|CL\b)", clause[p:], re.I))
+                     and not (v == "ecog" and re.search(r"karnofsky\s+$", clause[:p], re.I))]
+                 for v in (variable, EITHER_OF[variable])}
+        for a in named[variable]:
+            for b in named[EITHER_OF[variable]]:
+                between = clause[min(a, b):max(a, b)]
+                if re.search(r"\bor\b", between, re.I) or (variable in ("ecog", "karnofsky") and between.rstrip().endswith("(")):
+                    return True
+    return False
+
+
+# "Clearance ≥ 60 for participants with creatinine above normal": the others have no such limit.
+_IF_CREATININE = re.compile(r"\b(?:for|if|in|when)\b[^.;]{0,40}\bcreatinine\b(?!\s*clearance)[^.;]{0,20}(?:>|above|greater|higher|exceed)", re.I)
+_BOTH_SEXES = re.compile(r"\b(?:males?|men)\b.*\b(?:females?|women)\b|\b(?:females?|women)\b.*\b(?:males?|men)\b", re.I | re.S)
+
+
+_TREATED_BEFORE = {"prior_immunotherapy", "prior_platinum", "prior_egfr_tki", "prior_docetaxel"}
+# "Checkpoint inhibitors received less than 6 months from screening" is a wait, not a never.
+_TIME_LIMIT = re.compile(r"(?:less\s+than|fewer\s+than|<|≤|within|in\s+the\s+(?:last|past))\s*(?:the\s+(?:last|past)\s+)?(?:≤\s*)?"
+                         r"(?:\d+|one|two|three|four|five|six|twelve)\s*-?\s*(?:day|week|month|year)", re.I)
+_SYSTEMIC_WORDS = re.compile(r"chemo|systemic|anti-?\s?(?:cancer|tumou?r|neoplastic)|immun|PD-?L?1|targeted|TKI|kinase|antibod|biologic|drug"
+                             r"|agent|hormon|endocrin|cytotox|medic|inhibitor|pharmaceutic", re.I)
+
+
+_NAMED_DISORDER = re.compile(r"thrombocytopeni|neutropeni|cytopeni|\bana?emi[ac]", re.I)
+_WITHIN_YEARS = re.compile(r"\bwithin\b|\b(?:last|past|previous|preceding)\s+(?:\d|ten|twenty)", re.I)
+_DENIED_BEFORE = re.compile(r"\b(?:no|not|without|absence of|free of)\b[^.;:]*$", re.I)
+
+
+def _limit_operator(op: str, raw: str, position: int) -> str:
+    """"Must not have a QTc > 470" asks for one of at most 470."""
+    return _FLIP[op] if op in (">", ">=") and _DENIED_BEFORE.search(raw[:position]) else op
+
+
+def _sense_doubts(record: Criterion, raw: str) -> list[str]:
+    """Rules read as their words stand that nobody can have meant."""
+    op, _ = record.inclusion_form()
+    floor, ceiling = op in (">", ">="), op in ("<", "<=")
+    asked, unit = normalise(record.variable, record.value, record.unit)
+    if record.variable in POSSIBLE and asked is not None:
+        low, high = POSSIBLE[record.variable]
+        if not low <= asked <= high:
+            return [f"no patient could have {_fmt(asked)} {unit}; the unit is a slip in the text or was misread"]
+    if record.variable in MORE_IS_BETTER and ceiling or record.variable in LESS_IS_BETTER and floor:
+        if record.polarity == "exclusion":
+            return ["as read it would turn patients away for a good value; it is likely a requirement under the wrong heading"]
+        if not _NAMED_DISORDER.search(raw):
+            return ["as read it would ask for a poor value; it is likely one of several ways to qualify, or a slip"]
+    if record.variable == "age_years" and ceiling and asked <= 21:
+        return ["as read it would turn every adult away; the limit is one group's, or under the wrong heading"]
+    return []
+
+
 def _elapsed_operator(op: str, raw: str, position: int, polarity: str) -> str:
     plain = raw
     for _ in range(3):
@@ -480,6 +543,22 @@ def verify(record: Criterion, line_text: str, section: str, context: str = "") -
         reasons.append(f"nothing in the sentence names {record.variable.replace('_', ' ')}")
     cues = [c for c in cues if c >= 0]
 
+    if numeric_value(record):
+        reasons += _sense_doubts(record, raw)
+    if record.variable == "hemoglobin" and re.search(r"glyc\w*\s+h(?:a)?emoglobin|\bA1c\b|HbA1c", raw, re.I) \
+            and len(_cue_positions("hemoglobin", raw)) <= len(re.findall(r"A1c", raw, re.I)) + 1:
+        reasons.append("glycated haemoglobin measures blood sugar, not the blood count")
+    if record.variable in EITHER_OF and record.polarity == "inclusion":
+        if record.either != _offered_as_either(record.variable, line_text):
+            reasons.append("the two readings disagree on whether one of two limits is enough here")
+        elif record.variable == "creatinine_clearance" and not record.either and _IF_CREATININE.search(raw):
+            reasons.append("the limit is only for patients with a raised creatinine; the schema cannot attach a rule to a condition")
+    if record.variable == "serum_creatinine" and re.search(r"(?:protein|albumin)\W{0,3}(?:to\W)?creatinine|creatinine\s+ratio", raw, re.I):
+        reasons.append("the ratio is measured in urine, not in blood")
+    if record.variable == "qtc_ms" and _BOTH_SEXES.search(raw) and len(set(re.findall(r"\b[45]\d\d\b", raw))) > 1:
+        reasons.append("the limit differs for men and women; the schema holds one limit")
+    if record.variable == "measurable_disease" and record.operator == "absent" and record.polarity == "inclusion":
+        reasons.append("the sentence takes patients without measurable disease too; it does not ask for that")
     if record.variable == "age_years" and re.search(r"\bmay\s+(?:also\s+)?be\s+(?:allowed|enrolled|included|eligible|considered)\b", raw, re.I):
         reasons.append("the sentence permits an age rather than requiring one")
     if record.variable in _MUTATION:
@@ -490,6 +569,11 @@ def verify(record: Criterion, line_text: str, section: str, context: str = "") -
     if record.variable == "age_years" and re.search(r"post-?\s?menopaus|amenorr|\bmenstru|child-?\s?bearing", raw, re.I):
         reasons.append("the age defines menopause here, not who can join")
 
+    if record.variable in _TREATED_BEFORE and record.operator == "present" and record.polarity == "exclusion" and _TIME_LIMIT.search(raw):
+        reasons.append("the sentence sets a time limit on it; having had it at any time is not what it excludes")
+    if record.variable == "washout_systemic_days" and not record.qualifier and re.search(r"radiotherap|radiation|irradiat", raw, re.I) \
+            and not _SYSTEMIC_WORDS.search(raw):
+        reasons.append("the sentence is about radiotherapy")
     if record.variable == "washout_surgery_days" and _ONE_ORGAN.search(raw):
         reasons.append("the rule is about an operation on one organ, and the profile does not say what was operated on")
     if record.variable == "washout_systemic_days" and _OTHER_TREATMENT.search(raw) \
@@ -543,11 +627,14 @@ def verify(record: Criterion, line_text: str, section: str, context: str = "") -
     if numeric:
         hits = _grounding_numbers(record, raw)
         if hits and (record.variable.startswith("washout") or record.variable.startswith("days_since")):
-            durations = [h for h in hits if not (_AGE_BEFORE.search(raw[:h.start()])
-                                                  or _AGE_AFTER.match(raw[h.end(1):]))]
+            durations = [h for h in hits if not (_AGE_BEFORE.search(raw[:h.start()]) or _AGE_AFTER.match(raw[h.end(1):])
+                                                  or (_ADULTS_FROM.search(raw[:h.start()]) and re.match(r"\s*-?\s*y", raw[h.end(1):], re.I)))]
             if not durations:
                 reasons.append(f"{record.value} {record.unit} in the sentence is an age, not a time since an event")
             hits = durations
+            days, _ = normalise(record.variable, record.value, record.unit)
+            if hits and days and days > 3650 and not _WITHIN_YEARS.search(raw):
+                reasons.append("no trial asks for a wait of more than ten years; the number is something else")
             # "One or more new lesions ... within 1 year": the "one" is not the
             # duration, and its "or more" is not the window's comparison.
             timed = [h for h in hits if _unit_family(raw[h.end(1):]) == "time"]
@@ -590,6 +677,11 @@ def verify(record: Criterion, line_text: str, section: str, context: str = "") -
                     reasons.append(f"a value in {', '.join(sorted(families))} units cannot be "
                                    f"{record.variable.replace('_', ' ')}")
             stated = {_textual_operator(raw, h.start(), h.end(1)) for h in hits} - {None}
+            if record.variable in LESS_IS_BETTER and record.polarity == "inclusion":
+                stated = {_limit_operator(op, raw, hits[0].start()) for op in stated}
+            if record.variable == "ecog" and record.polarity == "exclusion" \
+                    and any(re.match(r"\s*(?:-|–|~|to|or|,)\s*[3-5]\b", raw[h.end(1):]) for h in hits):
+                stated = {">="}            # "performance status 2-4": from 2 upwards is turned away
             if record.variable in ELAPSED and stated and record.polarity == "inclusion":
                 literal = set(stated)
                 stated = {_elapsed_operator(op, raw, hits[0].start(), record.polarity) for op in stated}

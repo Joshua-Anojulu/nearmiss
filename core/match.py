@@ -29,7 +29,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from pathlib import Path
 
-from .schema import Criterion
+from .schema import EITHER_OF, Criterion
 from .units import normalise
 
 EVENT_FOR = {
@@ -237,14 +237,16 @@ CLASS_IMPLIES = {"immunotherapy": {"immunotherapy", "antibody"},
                  "cell_therapy": {"cell_therapy", "immunotherapy"}}
 _RULE_WORDS = {"site:brain": "radiotherapy to the brain", "site:thorax": "radiotherapy to the chest",
                "site:bone": "radiotherapy to bone", "site:non-bone": "radiotherapy outside bone",
-               "adjuvant": "adjuvant or neoadjuvant treatment", "cell_therapy": "cell therapy"}
+               "adjuvant": "adjuvant or neoadjuvant treatment", "cell_therapy": "cell therapy", "adc": "antibody-drug conjugates"}
 
 
 def describe(qualifier: list) -> str:
     """A qualifier in words, for the note shown when a washout does not apply."""
     words = []
     for w in qualifier:
-        if w in _RULE_WORDS:
+        if w.startswith("except:"):
+            words.append("anything but " + describe([w.split(":", 1)[1]]))
+        elif w in _RULE_WORDS:
             words.append(_RULE_WORDS[w])
         elif w.startswith("specific:"):
             words.append(w.split(":", 1)[1])
@@ -463,9 +465,27 @@ def match_trial(nct: str, title: str, records: list[Criterion], profile: dict,
                 as_of: date | None = None) -> Verdict:
     as_of = as_of or _date(profile.get("as_of")) or date.today()
     verdict = Verdict(nct, title, [evaluate(record, profile, as_of) for record in records])
+    _one_of_two_is_enough(verdict)
     if verdict.status == "eligible_on":
         _shut_what_closes_first(verdict, profile)
     return verdict
+
+
+def _one_of_two_is_enough(verdict: Verdict) -> None:
+    """"Creatinine ≤ 1.5 x ULN or creatinine clearance ≥ 50": a limit that is not
+    met stops counting if the other one is, and is left open if the other one
+    could not be read."""
+    for outcome in verdict.outcomes:
+        rule = outcome.criterion
+        if outcome.result != "fail" or not rule.either:
+            continue
+        other = [o.result for o in verdict.outcomes if o.criterion.either and o.criterion.line == rule.line
+                 and o.criterion.variable == EITHER_OF[rule.variable]]
+        if "pass" in other:
+            outcome.result, outcome.kind, outcome.note = "pass", "", "the other of two ways to meet this is met"
+        elif not other or "unknown" in other:
+            outcome.result, outcome.kind = "unknown", ""
+            outcome.why_unknown = "one of two ways to meet this, and the other could not be read"
 
 
 def _shut_what_closes_first(verdict: Verdict, profile: dict) -> None:

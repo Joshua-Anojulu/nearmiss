@@ -19,8 +19,14 @@ DAYS_PER = {"day": 1, "week": 7, "month": 30, "year": 365}
 
 def _unit_key(unit: str) -> str:
     u = (unit or "").strip().lower()
-    u = u.replace("×", "x").replace("µ", "u").replace("μ", "u").replace("³", "3").replace("\\", "")
-    u = u.replace("microliter", "ul").replace("mcl", "ul")
+    # The multiplication sign and the mu each come as two characters that look
+    # alike: × and the Cyrillic х, the micro sign µ and the Greek μ.
+    for spelled, plain in (("×", "x"), ("х", "x"), ("µ", "u"), ("μ", "u"), ("³", "3"), ("⁹", "9"), ("\\", "")):
+        u = u.replace(spelled, plain)
+    u = re.sub(r"\bper\s+", "/", u)
+    u = re.sub(r"cubic millimet(?:er|re)s?|mm\s*\^?\s*3", "mm3", u)
+    u = re.sub(r"microlit(?:er|re)s?|\bmicrol\b|mcl", "ul", u)
+    u = re.sub(r"\bgrams?\b", "g", re.sub(r"\blit(?:er|re)s?\b", "l", u))
     return re.sub(r"\s+", " ", u)
 
 
@@ -47,9 +53,9 @@ def count_in_10e9_per_l(value: float, unit: str) -> float | None:
         return None
     if re.search(r"10\^?9|10e9|109/l|g/l$", u) and "/l" in u:
         return value
-    if re.search(r"10\^?3|10e3|103/", u) and re.search(r"/(?:ul|mm3|mm\^3|cmm)", u):
+    if re.search(r"10\^?3|10e3|103/", u) and re.search(r"/(?:ul|mm3|cmm)", u):
         return value
-    if re.search(r"/(?:ul|mm3|mm\^3|cmm)|cells/", u) or u in ("/ul", "/mm3"):
+    if re.search(r"(?:^|/)(?:ul|mm3|cmm)$|cells/", u):
         return value / 1000.0
     return None
 
@@ -113,5 +119,7 @@ def normalise(variable: str, value, unit: str):
         out = uln_multiple(value, unit)
         if out is not None:
             return out, "x ULN"
-        return (value, _unit_key(unit) or "mg/dL")
+        # Read as mg/dL, whose upper limit of normal is close to 1.
+        per = {"umol/l": 88.4, "mg/l": 10}.get(_unit_key(unit).replace(" ", ""))
+        return (round(value / per, 2), "mg/dL") if per else (value, _unit_key(unit) or "mg/dL")
     return value, _unit_key(unit)

@@ -72,9 +72,9 @@ def _reason_kind(reason: str) -> str:
             (r"sentence says", "the sentence states a different comparison"),
             (r"another condition", "treatment for another condition"),
             (r"names", "the sentence is about something else"),
-            (r"permits", "the sentence permits rather than requires"),
+            (r"permits", "the sentence allows something rather than asks for it"),
             (r"lasted", "a duration of treatment, not time since"),
-            (r"negat", "negation does not match"),
+            (r"negat", 'a "no" or "not" that was misread or is unclear'),
             (r"sits under", "wrong section"),
             (r"not a valid record", "not valid under the schema"),
             (r"does not mention", "a listed value is not named"),
@@ -114,7 +114,7 @@ def _rule(record: Criterion, text: str, variables: list[str], qualifiers: _Index
            OPS.index(op), asked, unit if unit != record.unit else 0, months or 0,
            qualifiers(record.qualifier) if record.qualifier else 0,
            record.half_lives if record.half_life_rule else 0, int(record.half_life_rule == "longer"),
-           0 if record.verified else reasons(record.verify_reasons[0])]
+           0 if record.verified else reasons(record.verify_reasons[0]), int(record.either)]
     # What a column leaves out at the end means "nothing", but a threshold of 0
     # ("no earlier treatment") is a threshold, so the cut stops after it.
     while len(row) > ASKED + 1 and row[-1] in (0, None):

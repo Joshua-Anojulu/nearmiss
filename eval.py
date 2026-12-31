@@ -408,8 +408,10 @@ def judge_item(item: dict, answer: str) -> tuple[str, bool | None]:
         if "none" not in accepted or item.get("out"):
             return "open", False
         return "open", None if item.get("unknown") else True
-    if answer in ("ruled out", "lab value"):
-        return answer, bool(item.get("out")) if answer == "ruled out" else None
+    if answer == "ruled out":
+        return answer, bool(item.get("out"))
+    if answer == "lab value":                       # only the third sample looked at these
+        return answer, bool(item["value"]) if "value" in item else None
     return "dated", answer in accepted
 
 
@@ -419,6 +421,8 @@ def score_audit(items: list[dict], answers: list[str]) -> dict:
     return {"dates_right": tally[("dated", True)], "dated": count("dated"),
             "shut_out_anyway": sum(bool(i.get("out")) for i, a in zip(items, answers) if judge_item(i, a)[0] == "dated"),
             "ruled_out_holds": tally[("ruled out", True)], "ruled_out": count("ruled out"),
+            "limit_holds": tally[("lab value", True)], "limits": tally[("lab value", True)] + tally[("lab value", False)],
+            "limit_but_shut_out_anyway": sum(bool(i.get("out")) for i, a in zip(items, answers) if a == "lab value" and "value" in i),
             "open": tally[("open", True)], "open_unsettled": tally[("open", None)], "not_open": tally[("open", False)]}
 
 
@@ -445,11 +449,14 @@ def study_audit(extracted: dict | None = None) -> dict:
             print(f"  {when}: {r['dates_right']} of {r['dated']} dates right [{low:.2f}, {high:.2f}], in {r['shut_out_anyway']} of them "
                   f"another rule shuts the patient out anyway;\n    {r['ruled_out_holds']} of {r['ruled_out']} rule-outs hold; "
                   f"shown as open: {r['open']} open, {r['open_unsettled']} unsettled, {r['not_open']} not open")
+            if r["limits"]:
+                print(f"    {r['limit_holds']} of {r['limits']} hinge on a limit the patient does miss, "
+                      f"in {r['limit_but_shut_out_anyway']} another rule shuts the patient out anyway")
             results[f"{path.stem} {when}"] = r
         wrong = [(i, a) for i, a in zip(items, now) if judge_item(i, a)[1] is False]
         for item, answer in wrong:
             kind = judge_item(item, answer)[0]
-            truth = item.get("out") if kind == "open" and item.get("out") else item["date"] or "no waiting period"
+            truth = item.get("out") if kind in ("open", "lab value") and item.get("out") else item["date"] or "no waiting period"
             print(f"    disagrees on {item['nct']}, {item['patient']}: tool {answer}, audit: {truth[:90]}")
     return results
 

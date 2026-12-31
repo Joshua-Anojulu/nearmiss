@@ -13,6 +13,7 @@ from core.calendar import build_calendar
 from core.criteria import Line, split
 from core.extract import extract_line, parse_model_output, response_text, stage_values, title_records
 from core.match import evaluate, match_trial
+from core.pipeline import load_profile
 from core.registry import form_records
 from core.schema import Criterion, validate
 from core.units import normalise
@@ -1315,3 +1316,64 @@ def test_failing_the_standard_means_having_had_treatment(text, asked):
     found = [r for r in records(text) if r.variable == "prior_lines" and (r.operator, r.value) == (">=", 1)
              and verify(r, text, "inclusion")[0]]
     assert bool(found) == asked
+
+
+# --- what the second December audit found, and what else had the same cause ----------
+
+def waits(text: str, section: str = "exclusion") -> list[tuple]:
+    """The waiting periods and earlier treatments a line sets, once verified."""
+    out = []
+    for line in split("NCT00000000", f"{section.capitalize()} Criteria:\n\n* {text}"):
+        for record in extract_line(line):
+            if verify(record, line.text, line.section)[0]:
+                out.append((record.variable, record.value, record.unit, record.qualifier))
+    return out
+
+
+def test_an_antibody_drug_conjugate_is_not_any_antibody():
+    """Six weeks after such a drug had held back someone on pembrolizumab, which
+    is an antibody and carries nothing."""
+    found = waits("prior systemic therapy with nitrosoureas or antibody-drug conjugate therapy within 6 weeks")
+    assert found == [("washout_systemic_days", 6, "weeks", ["specific:nitrosourea", "adc"])]
+    both = waits("Monoclonal antibodies or ADCs within 4 weeks")
+    assert both == [("washout_systemic_days", 4, "weeks", ["antibody", "adc"])]
+
+
+def test_what_a_window_counts_from_can_stand_behind_it():
+    text = "Minimum of 2 weeks since last radiotherapy, or minimum of 6 weeks since last systemic therapy with nitrosoureas"
+    assert [w for w in waits(text, "inclusion") if w[0] == "washout_radiotherapy_days"] == [
+        ("washout_radiotherapy_days", 2, "weeks", None)]
+
+
+def test_a_drug_that_may_go_on_is_not_waited_for():
+    line = Line("NCT1", 1, "exclusion", "Any anticancer drugs within 14 days prior to the first dose of study treatment with the "
+                                        "exception of monotherapy osimertinib which may continue uninterrupted during screening")
+    [record] = [r for r in extract_line(line) if r.variable == "washout_systemic_days"]
+    assert record.qualifier == ["except:specific:osimertinib"]
+    assert evaluate(record, load_profile("marcus"), date(2026, 11, 7)).result == "pass"      # his last drug was osimertinib
+
+
+def test_another_study_is_another_study_whatever_it_tested():
+    text = ("Participation in another clinical study with a cytotoxic, investigational product (IP), or other anticancer drug "
+            "within 14 days of the first dose of study treatment")
+    assert {w[0] for w in waits(text)} == {"washout_investigational_days"}
+
+
+def test_fathering_a_child_is_not_a_washout():
+    assert waits("Patient is a man who plans to father a child within 6 months after the last dose of paclitaxel") == []
+
+
+def test_a_time_limit_makes_it_a_wait_and_not_a_never():
+    text = "Prior immune checkpoint inhibitors (ICI) treatment received less than 6 months from the time of screening"
+    assert waits(text) == [("washout_systemic_days", 6, "months", ["immunotherapy"])]
+
+
+def test_a_rule_about_radiotherapy_is_not_one_about_drugs():
+    text = ("Prior palliative radiotherapy within 14 days prior to Cycle 1 Day 1 or within 42 days prior to Cycle 1 Day 1 from "
+            "definitive local control radiation (any dose greater than 50 Gy)")
+    assert "washout_systemic_days" not in {w[0] for w in waits(text)}
+
+
+def test_a_label_with_a_full_width_colon_is_a_label():
+    text = "Phase Ib： patients with disease progression previously treated with platinum-containing chemotherapy"
+    assert waits(text, "inclusion") == []

@@ -169,6 +169,20 @@ PRESENCE = {"egfr_mutation", "alk_fusion", "ros1_fusion", "kras_g12c", "braf_v60
             "prior_docetaxel", "measurable_disease", "interstitial_lung_disease", "autoimmune_disease", "hiv",
             "hepatitis_b", "hepatitis_c", "brain_metastases_active", "pregnant"}
 
+# Which way a healthy value lies. Trials set a floor for the first group and a
+# ceiling for the second.
+MORE_IS_BETTER = {"anc", "platelets", "hemoglobin", "albumin", "creatinine_clearance", "lvef_percent",
+                  "karnofsky", "life_expectancy_weeks"}
+LESS_IS_BETTER = {"serum_creatinine", "bilirubin", "ast_alt", "qtc_ms", "ecog"}
+# Limits a patient could be on either side of, in the variable's own unit.
+POSSIBLE = {"anc": (0.1, 10), "platelets": (5, 500), "hemoglobin": (4, 18), "albumin": (1, 6),
+            "creatinine_clearance": (5, 150), "serum_creatinine": (0.5, 10), "bilirubin": (0.5, 10),
+            "ast_alt": (1, 25), "qtc_ms": (350, 600), "lvef_percent": (20, 80)}
+
+# Two measures of one thing, which trials offer as "A or B".
+EITHER_OF = {"serum_creatinine": "creatinine_clearance", "creatinine_clearance": "serum_creatinine",
+             "ecog": "karnofsky", "karnofsky": "ecog"}
+
 ELAPSED_TIME = {name for name, v in VARIABLES.items()
                 if v.kind == "timed" and name != "age_years"}
 ALWAYS_LOWER_BOUND = {"washout_steroid_days", "washout_investigational_days",
@@ -198,6 +212,9 @@ class Criterion:
     # count and which of the two windows applies. None when not stated.
     half_lives: float | None = None
     half_life_rule: str | None = None   # "shorter" | "longer"
+    # "Creatinine ≤ 1.5 x ULN or creatinine clearance ≥ 50 mL/min": one of the
+    # two on this line is enough. The only "or" a record can hold.
+    either: bool = False
 
     @property
     def kind(self) -> str:
@@ -246,7 +263,7 @@ class Criterion:
     def from_dict(row: dict) -> "Criterion":
         keep = {k: row[k] for k in ("polarity", "variable", "operator", "value",
                                     "unit", "raw", "confidence", "qualifier", "source",
-                                    "verified", "verify_reasons", "line", "half_lives", "half_life_rule")
+                                    "verified", "verify_reasons", "line", "half_lives", "half_life_rule", "either")
                 if k in row}
         return Criterion(**keep)
 

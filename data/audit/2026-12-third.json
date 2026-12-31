@@ -1,0 +1,264 @@
+{
+ "judged": "2026-12-31",
+ "seed": 20270103,
+ "as_of": "2026-11-07",
+ "build": "the build in this repository; no reading rule has changed since",
+ "items": [
+  {
+   "patient": "marcus",
+   "nct": "NCT05296564",
+   "date": "2026-12-01",
+   "value": "Platelet count ≥ 100,000/mm3",
+   "unknown": "NY-ESO-1 on the tumour and an HLA type",
+   "why": "more than four weeks after 2 Nov; platelets 92",
+   "tool_said": "lab value"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT06378892",
+   "date": null,
+   "out": "stage IV ALK positive NSCLC",
+   "value": "",
+   "why": "Dana has no ALK fusion",
+   "tool_said": "ruled out"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT06114108",
+   "date": null,
+   "out": "Patients responding after 3 cycles",
+   "value": "ECOG performance status ≤ 1",
+   "why": "the trial starts after first-line treatment, and Helen is untreated",
+   "tool_said": "lab value"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT06840782",
+   "date": null,
+   "value": "ECOG performance status (PS) 0-1",
+   "unknown": "whether there are five metastases or fewer",
+   "why": "first line is what she needs; ECOG 2",
+   "tool_said": "lab value"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT07104630",
+   "date": null,
+   "out": "Participants have evidence of clinical and/or radiographic progression",
+   "value": "",
+   "unknown": "breathlessness",
+   "why": "exclusion; Dana progressed on her last treatment",
+   "tool_said": "open"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT06810544",
+   "date": null,
+   "value": "Has an ECOG performance status score of 0 to 1",
+   "unknown": "MTAP loss, and whether standard treatment is an option",
+   "why": "ECOG 2",
+   "tool_said": "lab value"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT06789172",
+   "date": null,
+   "also": "2026-11-11",
+   "value": "ECOG performance status of 0 or 1",
+   "unknown": "whether standard treatment is an option",
+   "why": "ECOG 2, clearance 48, QTc 452; radiation for bone pain needs 48 hours only",
+   "tool_said": "lab value"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT07754812",
+   "date": null,
+   "out": "clinical stage IIA-IIIB",
+   "value": "Eastern Cooperative Oncology Group (ECOG) performance status of 0 or 1",
+   "why": "Helen has stage IV disease",
+   "tool_said": "ruled out"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT04282044",
+   "date": "2026-11-18",
+   "out": "Subjects must have relapsed disease or refractory disease",
+   "value": "Eastern Cooperative Oncology Group (ECOG) performance status of 0-1",
+   "why": "Helen is untreated; radiotherapy within three weeks: 28 Oct + 21",
+   "tool_said": "lab value"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT07586826",
+   "date": "2027-01-25",
+   "out": "Complete remission of the underlying tumor",
+   "value": "platelet count <30 x 10^9/L",
+   "why": "his cancer is growing; treatment stopped for 12 weeks: 2 Nov + 84; platelets 92",
+   "tool_said": "lab value"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT07225036",
+   "date": null,
+   "value": "",
+   "unknown": "liver metastases",
+   "why": "no waiting period, and ECOG 2 is allowed",
+   "tool_said": "open"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT07175220",
+   "date": "2026-11-21",
+   "value": "",
+   "why": "other anti-tumour treatment within 4 weeks: 24 Oct + 28",
+   "tool_said": "2026-11-21"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT04683250",
+   "date": null,
+   "out": "Available RET-gene abnormalities",
+   "value": "",
+   "why": "Helen has no RET fusion",
+   "tool_said": "lab value"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT06238882",
+   "date": null,
+   "value": "platelet count >100 x (103/mm3)",
+   "unknown": "whether his brain metastases still call for whole-brain radiotherapy",
+   "why": "platelets 92; no waiting period",
+   "tool_said": "lab value"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT06914128",
+   "date": null,
+   "value": "Eastern Cooperative Oncology Group (ECOG) performance status of 0 or 1",
+   "unknown": "MTAP loss",
+   "why": "ECOG 2",
+   "tool_said": "lab value"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT06540196",
+   "date": null,
+   "value": "",
+   "unknown": "whether she is sent for staging of the chest lymph nodes",
+   "why": "no waiting period and no limit she misses",
+   "tool_said": "open"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT06538012",
+   "date": "2026-12-02",
+   "also": "2026-11-30",
+   "value": "Platelet count≥100×10^9",
+   "why": "treated within a month: 2 Nov + 1 month, or 28 days before the cells are taken; platelets 92",
+   "tool_said": "lab value"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT07517198",
+   "date": null,
+   "value": "",
+   "why": "one standard treatment behind him, brain metastases stable, no waiting period",
+   "tool_said": "open"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT05492682",
+   "date": null,
+   "value": "Platelet count ≥100 x 109/L",
+   "unknown": "whether he qualifies for a checkpoint inhibitor",
+   "why": "platelets 92; his last radiotherapy is months ago",
+   "tool_said": "lab value"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT07117214",
+   "date": null,
+   "out": "advanced NSCLC (aNSCLC) adenocarcinoma",
+   "value": "",
+   "unknown": "kidney and liver limits the text leaves to the protocol",
+   "why": "Helen has a squamous cell cancer, and her breast cancer was early",
+   "tool_said": "open"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT07264816",
+   "date": "2026-11-21",
+   "also": "2027-02-11",
+   "value": "",
+   "unknown": "HER2 overexpression",
+   "why": "immunotherapy within 4 weeks or within 5 half-lives, and the text does not say which wins: 24 Oct + 28, or + 110",
+   "tool_said": "2026-11-21"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT06487078",
+   "date": null,
+   "out": "ALK-positive NSCLC",
+   "value": "",
+   "why": "Helen has no ALK fusion",
+   "tool_said": "ruled out"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT06096844",
+   "date": "2034-03-14",
+   "out": "Patient must not have had any prior cytotoxic chemotherapy regimen for metastatic disease",
+   "value": "",
+   "why": "Dana has had one, and is 62 where the trial starts at 70",
+   "tool_said": "2034-03-14"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT06496490",
+   "date": "2026-11-21",
+   "also": "2027-02-11",
+   "value": "",
+   "unknown": "a HER2 amplification; her record only says there is no mutation",
+   "why": "any anticancer therapy within 28 days or 5 half-lives, not saying which wins",
+   "tool_said": "2026-11-21"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT07255950",
+   "date": null,
+   "out": "Patients with suspected lung cancer",
+   "value": "",
+   "unknown": "his clotting value: the platelet limit counts only together with it",
+   "why": "his cancer was diagnosed long ago",
+   "tool_said": "lab value"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT06147570",
+   "date": null,
+   "out": "RET fusion-positive",
+   "value": "",
+   "why": "Marcus has no RET fusion",
+   "tool_said": "ruled out"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT07169734",
+   "date": null,
+   "out": "Received and being refractory/intolerant to available systemic standard of care (SOC) regimens",
+   "value": "performance status of 0 or 1",
+   "unknown": "claudin-1 on the tumour",
+   "why": "Helen is untreated; ECOG 2",
+   "tool_said": "ruled out"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT06239194",
+   "date": null,
+   "value": "Eastern Cooperative Oncology Group (ECOG) performance status 0-1",
+   "why": "ECOG 2",
+   "tool_said": "lab value"
+  }
+ ]
+}

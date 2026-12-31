@@ -22,9 +22,9 @@ HORIZON_DAYS = 365          # the page's "next 12 months", build_web.py
 # lab value or score, trials ruled out, trials with a date inside 12 months,
 # the first of those dates.
 EXPECTED = {
-    "dana": (251, 71, 16, 749, 70, "2026-11-08"),
-    "helen": (92, 4, 135, 856, 1, "2026-11-11"),
-    "marcus": (216, 50, 67, 754, 47, "2026-11-08"),
+    "dana": (258, 80, 4, 745, 79, "2026-11-08"),
+    "helen": (101, 5, 127, 854, 2, "2026-11-11"),
+    "marcus": (220, 51, 65, 751, 48, "2026-11-08"),
 }
 
 
@@ -38,10 +38,10 @@ def test_how_many_records_survive_verification(built):
     _, extracted = built
     records = read_from_criteria(extracted)
     verified = [r for r in records if r.verified]
-    assert len(records) == 18236
-    assert len(verified) == 16299
+    assert len(records) == 18237
+    assert len(verified) == 16203
     refused = (len(records) - len(verified)) / len(records)
-    assert round(refused * 100, 1) == 10.6
+    assert round(refused * 100, 1) == 11.2
 
 
 @pytest.mark.parametrize("name", sorted(EXPECTED))
@@ -90,18 +90,20 @@ def test_a_yes_no_search_would_report_only_the_open_column(built):
     open_now = {v.nct for v in result["verdicts"] if v.status == "eligible_now"}
     dated = {t["nct"] for day in result["calendar"] for t in day["trials"]}
     assert not (open_now & dated)
-    assert len(dated) == 71
+    assert len(dated) == 80
 
 
 def test_the_audit_figures(built):
-    """The second sample was judged on this build. If a rule changes, these
-    numbers stop being an estimate and the README has to say so."""
+    """The third sample was judged on this build. If a rule changes, its numbers
+    stop being an estimate and the README has to say so."""
     results = study_audit(built[1])
-    first, second = results["2026-12-first when judged"], results["2026-12-second now, as when judged"]
-    assert (first["dates_right"], first["dated"], first["shut_out_anyway"]) == (18, 20, 9)
-    assert (second["dates_right"], second["dated"], second["shut_out_anyway"]) == (16, 19, 3)
-    assert (first["ruled_out_holds"], first["ruled_out"], second["ruled_out_holds"], second["ruled_out"]) == (12, 12, 2, 4)
-    assert [first[k] + second[k] for k in ("open", "open_unsettled", "not_open")] == [6, 7, 3]
+    first, second = results["2026-12-first when judged"], results["2026-12-second when judged"]
+    third = results["2026-12-third now, as when judged"]
+    rounds = (first, second, third)
+    assert [(r["dates_right"], r["dated"], r["shut_out_anyway"]) for r in rounds] == [(18, 20, 9), (16, 19, 3), (4, 4, 1)]
+    assert [(r["ruled_out_holds"], r["ruled_out"]) for r in rounds] == [(12, 12), (2, 4), (5, 5)]
+    assert [(r["limit_holds"], r["limits"], r["limit_but_shut_out_anyway"]) for r in rounds] == [(0, 0, 0), (0, 0, 0), (12, 14, 5)]
+    assert [sum(r[k] for r in rounds) for k in ("open", "open_unsettled", "not_open")] == [7, 9, 5]
 
 
 def test_every_rule_the_audit_quotes_is_in_the_trial(built):
