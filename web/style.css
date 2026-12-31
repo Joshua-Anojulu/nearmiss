@@ -155,7 +155,7 @@ details.more > summary { font-size: 1rem; font-weight: 500; color: var(--ink); }
 .how h3 { margin-top: 1.6rem; font-size: 1.0625rem; font-weight: 600; }
 .how table { border-collapse: collapse; margin-top: .75rem; font-size: .9375rem; }
 .how th, .how td { text-align: left; vertical-align: top; padding: .4rem 1.75rem .4rem 0; border-bottom: 1px solid var(--rule); font-weight: 400; }
-.how thead th { color: var(--ink-3); }
+.how thead th { color: var(--ink-3); } .how td { white-space: nowrap; }
 footer { margin-top: 4rem; padding: 1.25rem 0 3rem; border-top: 1px solid var(--rule); color: var(--ink-3); font-size: .9375rem; }
 footer p + p { margin-top: .25rem; } footer p { max-width: 60em; }
 
@@ -168,7 +168,7 @@ footer p + p { margin-top: .25rem; } footer p { max-width: 60em; }
   .groups { grid-template-columns: 1fr; gap: .9rem; }
   .whatif p { font-size: 1.0625rem; } .whatif input, .whatif select { font-size: 1.0625rem; }
   .day { grid-template-columns: minmax(0, 1fr); } .day > h3 { margin-bottom: .8rem; }
-  .how table { display: block; overflow-x: auto; }
+  .how th, .how td { padding-right: .7rem; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .bar span { transition: none; } }
 @media (forced-colors: active) { .stroke, .bar span, .dots i { forced-color-adjust: none; } }

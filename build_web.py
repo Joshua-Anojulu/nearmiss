@@ -61,6 +61,10 @@ LABEL = {
 def _reason_kind(reason: str) -> str:
     """Group verifier reasons into a few kinds for the summary."""
     for pattern, kind in (
+            (r"no patient could have|more than ten years", "a number no patient could have"),
+            (r"as read it would", "a limit that is the wrong way round"),
+            (r"men and women|raised creatinine|one of two limits|time limit on it", "a condition the rule could not hold"),
+            (r"specimen or a test|two treatments|only one end|about radiotherapy|measured in urine|glycated|defines", "the number is about something else"),
             (r"inferred", "no comparison stated; the direction was guessed"),
             (r"alternatives", "one of several alternatives"),
             (r"exception", "an exception to another rule"),

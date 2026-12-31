@@ -232,8 +232,8 @@
     const status = new Map(then.map(v => [v.trial.nct, v.status])), at = chart.x(day);
     const open = chart.rows.reduce((s, r) => s + r.trials.filter(v => status.get(v.trial.nct) === "open").length, 0);
     const {total} = chart;
-    const words = total === 1 ? `the one trial is ${open ? "open" : "not open yet"}` : open === 0 ? `none of the ${total} is open yet`
-      : open === total ? `all ${total} are open` : `${open} of the ${total} ${open === 1 ? "is" : "are"} open`;
+    const words = total === 1 ? `the one trial is ${open ? "open" : "not open yet"}` : open === 0 ? `${total === 2 ? "neither" : "none"} of the ${total} is open yet`
+      : open === total ? `${total === 2 ? "both" : `all ${total}`} are open` : `${open} of the ${total} ${open === 1 ? "is" : "are"} open`;
     $("chart-title").textContent = `${say(day, "long")}: ${words}`;
     chart.buttons.forEach((b, i) => b.classList.toggle("on", chart.rows[i].date <= day));
     chart.slider.value = day - state.base;
@@ -363,7 +363,7 @@
 
   function drawMethod() {
     const r = D.read, all = audited(), rounds = [D.audit.first, D.audit.second, D.audit.third];
-    const row = (label, right, of) => `<tr><th>${label}</th>${rounds.map(a => `<td>${a[of] ? `${a[right]} of ${a[of]}` : "not judged"}</td>`).join("")}</tr>`;
+    const row = (label, right, of) => `<tr><th>${label}</th>${rounds.map(a => `<td>${a[of] ? `${a[right]} of ${a[of]}` : "-"}</td>`).join("")}</tr>`;
     const example = e => {
       const at = e.text.indexOf(e.raw);
       return `<blockquote class="said"><span class="where">${esc(e.nct)}</span>${esc(e.text.slice(0, at))}<span class="m-doubt">${esc(e.raw)}</span>${esc(e.text.slice(at + e.raw.length))}</blockquote><p class="sum">Read as "${esc(e.record)}". Refused: ${esc(e.reason)}.</p>`;
@@ -375,13 +375,13 @@
       <details class="more"><summary>${plural(r.refused_examples.length, "example")} of a refused rule</summary>${listOf(r.refused_examples.map(example))}</details>
       <p>What is left is held against the patient. A rule that fails is sorted by what would have to happen for it to stop failing. If time is enough, it gets a date. A test result might change, but nobody knows when. A mutation or a treatment already given stays.</p>
       <h3>Checked against the trials' own text</h3>
-      <p>An AI agent read ${all.dated + all.ruled_out + all.limits + all.open + all.open_unsettled + all.not_open} pairs of a patient and a trial and wrote down its answer without seeing this page's. The first two rounds led to fixes, the third judged the page as it is now. No clinician has checked any of it.</p>
-      <table><thead><tr><th></th><th>First round, before its fixes</th><th>Second round, before its fixes</th><th>Third round, this version</th></tr></thead><tbody>
+      <p>An AI agent read ${all.dated + all.ruled_out + all.limits + all.open + all.open_unsettled + all.not_open} pairs of a patient and a trial and wrote down its answer without seeing this page's. The first two rounds led to fixes, the third judged the page as it is now, and for the first time the test results. No clinician has checked any of it.</p>
+      <table><thead><tr><th></th><th>First round</th><th>Second round</th><th>This version</th></tr></thead><tbody>
         ${row("The date was right", "dates_right", "dated")}
-        ${row("With a date, but shut out by another rule this page missed", "shut_out_anyway", "dated")}
-        ${row("The test result named does stand in the way", "limit_holds", "limits")}
-        ${row("With a test result, but shut out by another rule this page missed", "limit_but_shut_out_anyway", "limits")}
-        ${row("Ruled out, and rightly", "ruled_out_holds", "ruled_out")}</tbody></table>
+        ${row("A rule missed here shuts them out anyway", "shut_out_anyway", "dated")}
+        ${row("The test result does stand in the way", "limit_holds", "limits")}
+        ${row("A rule missed here shuts them out anyway", "limit_but_shut_out_anyway", "limits")}
+        ${row("Rightly ruled out", "ruled_out_holds", "ruled_out")}</tbody></table>
       <p>Every verdict, the code and the tests are in <a href="https://github.com/Joshua-Anojulu/nearmiss">the repository</a>.</p>`;
   }
 
