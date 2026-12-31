@@ -1196,6 +1196,8 @@ def test_a_trial_that_takes_both_groups_asks_for_neither():
     ("A Drug for Unresectable, Locally Advanced or Metastatic NSCLC", set()),
     ("Olanzapine for Advanced EGFR-negative NSCLC", set()),
     ("Patients With NTRK or ROS1 Fusion Positive Solid Tumors", set()),
+    ("Radiosurgery Combined With Anlotinib for Brain Metastases From NSCLC", {("brain_metastases", "present")}),
+    ("Reducing the Incidence of Symptomatic Brain Metastases With MRI Surveillance", set()),
     ("A Phase I Study of LM103 in Advanced Solid Tumors", set()),
 ])
 def test_what_a_title_says(title, expected):
@@ -1256,3 +1258,60 @@ def test_a_wait_after_treating_meningeal_metastases_is_for_those_who_had_them():
     record = Criterion("exclusion", "washout_radiotherapy_days", ">=", 1, "months", text)
     ok, reasons = verify(record, text, "exclusion")
     assert not ok and any("brain metastases" in r for r in reasons)
+
+
+# --- found by the blind audit of December 2026 -----------------------------------
+
+@pytest.mark.parametrize("text,rule", [
+    ("Receipt of systemic anticancer therapy within 2 weeks prior to first dose (or 4 weeks for long half-life biologics), or "
+     "within 5 half-lives, whichever is shorter.", "shorter"),
+    ("Receipt of systemic anti-tumor therapy within 4 weeks (or 5 half-lives of the drug, whichever is longer) prior to the "
+     "first dose.", "longer"),
+])
+def test_half_lives_after_or_inside_a_bracket(text, rule):
+    """NCT07339176 gave a patient on osimertinib a date four days late."""
+    record = [r for r in records(text, "exclusion") if r.variable == "washout_systemic_days"][0]
+    assert (record.half_lives, record.half_life_rule) == (5, rule)
+
+
+def test_an_adjuvant_rule_with_a_second_adjective():
+    """NCT07483112: "adjuvant or additive" treatment is not treatment for metastatic disease."""
+    text = "Adjuvant or additive systemic ICB treatment within 6 months prior to inclusion"
+    assert one(text, "washout_systemic_days", "exclusion").qualifier == ["adjuvant"]
+
+
+def test_a_list_of_genes_with_the_word_at_its_end():
+    """NCT06107608: "mutations" stands 100 characters after "EGFR"."""
+    text = "Epidermal growth factor receptor (EGFR), anaplastic lymphoma kinase (ALK) and c-ros oncogene (ROS1) mutations."
+    found = {r.variable for r in records(text, "exclusion")}
+    assert {"egfr_mutation", "alk_fusion", "ros1_fusion"} <= found
+
+
+def test_distant_metastases_with_a_word_in_brackets():
+    """NCT04375904 and NCT07777614: radiotherapy trials for a cancer that has not spread."""
+    text = "Evidence of regional (nodal) or distant metastases or metastatic pleural effusion for patients with primary NSCLC"
+    record = one(text, "stage", "exclusion")
+    assert record.operator == "in" and verify(record, text, "exclusion")[0]
+
+
+@pytest.mark.parametrize("text", [
+    "At least one untreated brain metastasis \u2265 5mm",
+    "At least one brain metastasis measuring \u2265 1.0 cm in diameter",
+])
+def test_a_trial_for_people_with_brain_metastases(text):
+    """NCT06401824 was given a date for a patient who has none."""
+    record = one(text, "brain_metastases")
+    assert record.operator == "present" and verify(record, text, "inclusion")[0]
+
+
+@pytest.mark.parametrize("text,asked", [
+    ("Advanced solid tumors who have failed standard treatment, or have no standard therapy.", True),
+    ("Metastatic NSCLC refractory to standard treatment.", True),
+    ("Patients who have progressed on standard therapy or refuse standard therapy", False),
+    ("Disease progression on or after first-line standard chemotherapy is allowed", False),
+])
+def test_failing_the_standard_means_having_had_treatment(text, asked):
+    """NCT06515990 was dated for a patient who has had no treatment at all."""
+    found = [r for r in records(text) if r.variable == "prior_lines" and (r.operator, r.value) == (">=", 1)
+             and verify(r, text, "inclusion")[0]]
+    assert bool(found) == asked

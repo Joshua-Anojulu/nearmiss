@@ -493,6 +493,9 @@ def _qualifiers(event: str, items: list[str], context: str = "") -> list:
     different sites or intents ("palliative radiation or stereotactic
     radiosurgery") are separate rules."""
     if event == "washout_systemic_days":
+        # "Adjuvant or additive systemic treatment within 6 months"
+        if re.match(r"\W*(?:prior\s+)?(?:neo-?)?adjuvant\s+(?:and/or|or|and|/)\s+(?:\w+\s+){0,2}?systemic", context, re.I):
+            return [["adjuvant"]]
         return [_systemic_qualifier(items)]
     if event == "washout_radiotherapy_days":
         found = [_radiotherapy_qualifier(item, context) for item in items]
@@ -527,6 +530,9 @@ def _half_life_window(event: str, op: str, after: str, clause: str, before: str 
     also says which of the two windows applies."""
     if event != "washout_systemic_days":
         return None, None
+    # "Within 2 weeks prior to the first dose (or 4 weeks for antibodies), or
+    # within 5 half-lives": what stands in brackets is not in the way.
+    after = re.sub(r"\s*\([^()]*\)", lambda m: m.group(0) if _HALF_LIVES.search(m.group(0)) else "", after)
     near = re.match(r"^[^;.]{0,40}?\bor\b[^;.]{0,25}?", after)
     found = _HALF_LIVES.search(after[:90]) if near else None
     if found is None:

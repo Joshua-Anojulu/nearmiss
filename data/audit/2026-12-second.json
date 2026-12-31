@@ -1,0 +1,212 @@
+{
+ "judged": "2026-12-31",
+ "seed": 20270102,
+ "as_of": "2026-11-07",
+ "build": "the build in this repository; no reading rule has changed since",
+ "items": [
+  {
+   "patient": "marcus",
+   "nct": "NCT07117890",
+   "date": null,
+   "out": "previos systemic anti-tumor therapy",
+   "why": "exclusion; and it wants uncommon EGFR mutations, not exon 19",
+   "tool_said": "open"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT06956690",
+   "date": "2026-11-12",
+   "unknown": "HER3 on the tumour",
+   "why": "21 days or 5 half-lives, whichever is shorter: 5 x 48 hours after 2 Nov",
+   "tool_said": "2026-11-12"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT07070518",
+   "date": "2026-11-21",
+   "why": "4 weeks or 5 half-lives, whichever is shorter: 28 days for pembrolizumab",
+   "tool_said": "2026-11-21"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT05227326",
+   "date": null,
+   "why": "no waiting period in the text; a refractory solid tumour, lung cancer named",
+   "tool_said": "open"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT07250386",
+   "date": "2026-11-12",
+   "out": "Disease progression or intolerance after at least second-line standard therapy",
+   "why": "Marcus has had one line; 14 days or 5 half-lives, whichever is shorter",
+   "tool_said": "2026-11-12"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT05990946",
+   "date": null,
+   "out": "preoperative clinical diagnosis or suspicion of resectable primary lung cancer",
+   "why": "Dana has stage IV disease",
+   "tool_said": "ruled out"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT07503808",
+   "date": "2026-11-23",
+   "also": "none",
+   "unknown": "B7-H3 and PTK7 on the tumour",
+   "why": "biologic targeted antitumor treatments within 3 weeks, if that covers a tablet such as osimertinib: 2 Nov + 21; otherwise no wait",
+   "tool_said": "2026-11-23"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT07670312",
+   "date": "2026-11-21",
+   "unknown": "MUC1 on the tumour",
+   "why": "at least 28 days from antibodies; 5 half-lives from chemotherapy clear earlier",
+   "tool_said": "2026-11-21"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT07249372",
+   "date": "2026-11-14",
+   "unknown": "an NFE2L2 or KEAP1 alteration",
+   "why": "21 days or 5 half-lives, whichever is shorter: 24 Oct + 21",
+   "tool_said": "2026-12-05"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT06475300",
+   "date": "2026-11-21",
+   "also": "2027-02-11",
+   "why": "4 weeks or 5 half-lives, not said which wins: 24 Oct + 28 days, or 110 days for pembrolizumab",
+   "tool_said": "2026-11-21"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT06363734",
+   "date": null,
+   "out": "At least one prior line of systemic chemotherapy",
+   "why": "Marcus has had none; osimertinib may continue, so there is no wait",
+   "tool_said": "2026-11-16"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT07630168",
+   "date": "2027-04-24",
+   "why": "a checkpoint inhibitor less than 6 months before: 24 Oct + 6 months",
+   "tool_said": "ruled out"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT07452224",
+   "date": "2026-11-21",
+   "why": "chemotherapy or immunotherapy within 28 days: 24 Oct + 28; palliative radiotherapy 7 days is over",
+   "tool_said": "2026-11-21"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT06814496",
+   "date": "2026-11-23",
+   "out": "Histologically or cytologically confirmed relapsed/refractory: ... SCLC ... Other tumors of small cell histology",
+   "why": "Dana has adenocarcinoma; anti-cancer therapy within 30 days clears 24 Oct + 30",
+   "tool_said": "2026-11-23"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT07751042",
+   "date": "2026-11-14",
+   "why": "3 weeks or 5 half-lives, whichever is shorter: 24 Oct + 21",
+   "tool_said": "2026-11-14"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT06281678",
+   "date": "2026-11-16",
+   "also": "2026-11-12",
+   "why": "targeted small molecules within 2 weeks or 5 half-lives, not said which wins",
+   "tool_said": "2026-11-16"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT04787042",
+   "date": "2026-11-21",
+   "why": "systemic anticancer therapy within 4 weeks: 24 Oct + 28",
+   "tool_said": "2026-11-21"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT07154290",
+   "date": "2026-11-14",
+   "unknown": "how long pembrolizumab had worked before the cancer grew",
+   "why": "PD-1 antibody and chemotherapy within 21 days: 24 Oct + 21",
+   "tool_said": "2026-11-14"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT05107674",
+   "date": "2026-11-14",
+   "why": "3 weeks or 5 half-lives, whichever is shorter: 24 Oct + 21; radiotherapy 2 weeks is over",
+   "tool_said": "2027-04-24"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT06421298",
+   "date": "2026-11-14",
+   "why": "systemic treatment within 3 weeks: 24 Oct + 21; she fits the rest, after first-line immunotherapy and without a driver mutation",
+   "tool_said": "2026-11-14"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT06924398",
+   "date": null,
+   "out": "The primary lesion in the operated lung is staged as T1-2N0M0",
+   "why": "Marcus has stage IV disease and no operation",
+   "tool_said": "ruled out"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT05627960",
+   "date": "2026-11-21",
+   "why": "at least 4 weeks after chemotherapy or radiation: 24 Oct + 28",
+   "tool_said": "2026-11-21"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT05431270",
+   "date": null,
+   "why": "only a radiotherapy wait of 2 weeks, which is over; no actionable alteration, progressed on earlier treatment",
+   "tool_said": "open"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT06228326",
+   "date": null,
+   "why": "no waiting period in the text; advanced cancer in the lungs that progressed on treatment",
+   "tool_said": "open"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT07056556",
+   "date": "2026-11-21",
+   "also": "2027-02-11",
+   "why": "4 weeks or 5 half-lives, not said which wins",
+   "tool_said": "2026-11-21"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT06306456",
+   "date": "2026-11-12",
+   "why": "TKI within 5 half-lives or 2 weeks, whichever is shorter: 5 x 48 hours after 2 Nov",
+   "tool_said": "ruled out"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT07330050",
+   "date": "2026-11-21",
+   "why": "immunotherapy or chemotherapy within 4 weeks: 24 Oct + 28",
+   "tool_said": "2026-11-21"
+  }
+ ]
+}

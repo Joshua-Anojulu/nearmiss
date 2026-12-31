@@ -27,7 +27,7 @@ import json
 
 from ..criteria import Line, split
 from ..schema import Criterion
-from .disease import (driver_records, histology_records, marker_records, metastasis_records,
+from .disease import (brain_records, driver_records, histology_records, marker_records, metastasis_records,
                       operation_records, prior_line_records, stage_records, stage_values)
 from .measures import age_records, clearance_by_unit, ecog_records, lab_records
 from .model import DEFAULT_MODEL, ClaudeExtractor, parse_model_output, response_text
@@ -42,7 +42,7 @@ def extract_line(line: Line) -> list[Criterion]:
     records = (lab_records(line) + ecog_records(line) + age_records(line)
                + timed_records(line) + marker_records(line) + driver_records(line)
                + prior_line_records(line) + histology_records(line) + stage_records(line)
-               + metastasis_records(line) + operation_records(line))
+               + metastasis_records(line) + operation_records(line) + brain_records(line))
     records += clearance_by_unit(line, {r.variable for r in records})
     unique: dict[tuple, Criterion] = {}
     for record in records:

@@ -8,11 +8,13 @@ point. When the change is wanted, fix the README in the same commit.
 """
 from __future__ import annotations
 
+import json
 from datetime import date, timedelta
 
 import pytest
 
 from core.pipeline import load_profile, read_from_criteria, run
+from eval import AUDITS, study_audit
 
 HORIZON_DAYS = 365          # the page's "next 12 months", build_web.py
 
@@ -20,9 +22,9 @@ HORIZON_DAYS = 365          # the page's "next 12 months", build_web.py
 # lab value or score, trials ruled out, trials with a date inside 12 months,
 # the first of those dates.
 EXPECTED = {
-    "dana": (259, 76, 19, 733, 75, "2026-11-08"),
-    "helen": (96, 8, 157, 826, 1, "2026-11-11"),
-    "marcus": (217, 53, 67, 750, 50, "2026-11-08"),
+    "dana": (251, 71, 16, 749, 70, "2026-11-08"),
+    "helen": (92, 4, 135, 856, 1, "2026-11-11"),
+    "marcus": (216, 50, 67, 754, 47, "2026-11-08"),
 }
 
 
@@ -36,10 +38,10 @@ def test_how_many_records_survive_verification(built):
     _, extracted = built
     records = read_from_criteria(extracted)
     verified = [r for r in records if r.verified]
-    assert len(records) == 18124
-    assert len(verified) == 16214
+    assert len(records) == 18236
+    assert len(verified) == 16299
     refused = (len(records) - len(verified)) / len(records)
-    assert round(refused * 100, 1) == 10.5
+    assert round(refused * 100, 1) == 10.6
 
 
 @pytest.mark.parametrize("name", sorted(EXPECTED))
@@ -88,4 +90,25 @@ def test_a_yes_no_search_would_report_only_the_open_column(built):
     open_now = {v.nct for v in result["verdicts"] if v.status == "eligible_now"}
     dated = {t["nct"] for day in result["calendar"] for t in day["trials"]}
     assert not (open_now & dated)
-    assert len(dated) == 76
+    assert len(dated) == 71
+
+
+def test_the_audit_figures(built):
+    """The second sample was judged on this build. If a rule changes, these
+    numbers stop being an estimate and the README has to say so."""
+    results = study_audit(built[1])
+    first, second = results["2026-12-first when judged"], results["2026-12-second now, as when judged"]
+    assert (first["dates_right"], first["dated"], first["shut_out_anyway"]) == (18, 20, 9)
+    assert (second["dates_right"], second["dated"], second["shut_out_anyway"]) == (16, 19, 3)
+    assert (first["ruled_out_holds"], first["ruled_out"], second["ruled_out_holds"], second["ruled_out"]) == (12, 12, 2, 4)
+    assert [first[k] + second[k] for k in ("open", "open_unsettled", "not_open")] == [6, 7, 3]
+
+
+def test_every_rule_the_audit_quotes_is_in_the_trial(built):
+    def flat(text):
+        return " ".join(text.replace("*", " ").replace("\\", "").lower().split())
+    trials = {s["nct"]: flat(s["title"] + " " + s["criteria"]) for s in built[0]}
+    for path in AUDITS.glob("*.json"):
+        for item in json.loads(path.read_text(encoding="utf-8"))["items"]:
+            for part in item.get("out", "").split(" ... "):
+                assert flat(part).strip(" .,") in trials[item["nct"]], (path.name, item["nct"], part)

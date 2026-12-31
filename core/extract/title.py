@@ -2,9 +2,10 @@
 
 "First-Line Treatment for Patients With KRAS G12D-Mutant ..." states two
 requirements as plainly as any sentence in the criteria, and sponsors often
-leave them out of the criteria because the title already says so. Only three
+leave them out of the criteria because the title already says so. Only four
 things are read here, and only in wordings that leave no doubt: treatment for
-people who have had none, an operation or an early stage, and a mutation.
+people who have had none, an operation or an early stage, a mutation, and
+metastases in the brain.
 """
 from __future__ import annotations
 
@@ -28,6 +29,9 @@ _LOCALLY_ADVANCED = re.compile(r"\blocally[- ]advanced\b", re.I)
 _ADVANCED = re.compile(r"\bmetasta\w*|\bstage\s+(?:IV|4)\b|\bstage\s+I{1,3}[ABC]?\s*(?:-|–|/|to|or|and)\s*(?:stage\s+)?IV\b|(?<!locally )(?<!locally-)"
                        r"\badvanced\b|\bunresectable\b|\binoperable\b|\brecurren(?:t|ce)\b|\boligomet\w*|\bsolid\s+tumou?rs?\b", re.I)
 
+_BRAIN = re.compile(r"\b(?:brain|intracranial|cerebral|leptomeningeal|meningeal)\s+(?:(?:parenchymal|and|or|leptomeningeal)\s+)*(?:metasta\w+|disease)", re.I)
+_BRAIN_TO_COME = re.compile(r"prevent|prophyla|incidence|\brisk\b|without|surveillance|reduc", re.I)
+
 _MARKERS = (
     ("egfr_mutation", r"EGFR"), ("alk_fusion", r"ALK"), ("ros1_fusion", r"ROS-?1"), ("braf_v600e", r"BRAF"),
     ("ret_fusion", r"RET"), ("ntrk_fusion", r"NTRK\d?"), ("ras_mutation", r"(?:pan-?)?K?RAS"),
@@ -50,6 +54,8 @@ def title_records(title: str) -> list[Criterion]:
         add("prior_lines", "==", 0, "lines")
     if (_EARLY.search(title) or _LOCALLY_ADVANCED.search(title)) and not _ADVANCED.search(title):
         add("stage", "not in", list(STAGE_IV))
+    if _BRAIN.search(title) and not _BRAIN_TO_COME.search(title):
+        add("brain_metastases", "present")
     genes = [(variable, m) for variable, gene in _MARKERS for m in re.finditer(r"\b" + gene + r"(?![a-ln-z])", title)]
     # Two genes in one title are usually alternatives ("NTRK or ROS1 fusion
     # positive"), and the schema has no OR.

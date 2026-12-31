@@ -37,6 +37,7 @@
   "ras_mutation": false,
   "driver_mutation": true,
   "lung_surgery_planned": false,
+  "brain_metastases": true,
   "pd_l1_tps": 5,
   "prior_lines": 1,
   "prior_immunotherapy": false,

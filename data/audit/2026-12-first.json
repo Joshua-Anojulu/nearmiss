@@ -1,0 +1,348 @@
+{
+ "judged": "2026-12-31",
+ "seed": 20261231,
+ "as_of": "2026-11-07",
+ "build": "before the fixes this sample led to; \"tool_said\" is what it answered then",
+ "items": [
+  {
+   "patient": "helen",
+   "nct": "NCT06731270",
+   "date": null,
+   "out": "currently on treatment with an ... approved single agent monoclonal antibody inhibiting the PD(L)-1 pathway ... for a minimum of 12 weeks",
+   "why": "Helen has had no treatment",
+   "tool_said": "ruled out"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT05789082",
+   "date": null,
+   "out": "No prior systemic treatment for advanced unresectable or metastatic NSCLC",
+   "why": "Marcus has had osimertinib; the title also asks for KRAS G12C",
+   "tool_said": "ruled out"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT07132190",
+   "date": null,
+   "unknown": "whether a treated brain metastasis is growing, near oedema or near a cavity; the profile only says stable",
+   "tool_said": "open"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT06974604",
+   "date": "2026-11-21",
+   "why": "antibody-based therapy at least 4 weeks: 24 Oct + 28; chemotherapy 5 half-lives clears earlier; rib radiotherapy 2 weeks is over",
+   "tool_said": "2026-11-21"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT05024214",
+   "date": "2026-11-30",
+   "why": "any anticancer treatment within 4 weeks: 2 Nov + 28",
+   "tool_said": "2026-11-30"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT05778708",
+   "date": null,
+   "unknown": "sleep disturbance, anxiety, depression and fatigue in the past week",
+   "tool_said": "open"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT06305962",
+   "date": "2026-11-25",
+   "out": "documented disease progression during or after their most recent line of anticancer therapy",
+   "why": "Helen is untreated; radiation within 28 days clears 28 Oct + 28",
+   "tool_said": "ruled out"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT05401110",
+   "date": null,
+   "why": "EGFR exon 19, progressed on osimertinib; no wait after a TKI",
+   "tool_said": "open"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT04806412",
+   "date": null,
+   "unknown": "a pleural effusion with lung cancer cells in it",
+   "tool_said": "open"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT07489066",
+   "date": null,
+   "out": "early-stage or LA (Stage II or IIIA/B)",
+   "why": "Helen has stage IV disease",
+   "tool_said": "ruled out"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT06484816",
+   "date": "2026-11-11",
+   "out": "History of other primary malignancies",
+   "why": "breast cancer in 2023; also asks for failed standard therapies. Radiation 14 days clears 28 Oct + 14",
+   "tool_said": "open"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT07807956",
+   "date": null,
+   "why": "no waiting period in the text; solid tumour, ECOG 1, measurable",
+   "tool_said": "open"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT07873450",
+   "date": "2026-11-30",
+   "out": "Previously treated with chemotherapy, immunotherapy, and targeted therapies if applicable",
+   "why": "Marcus has only had osimertinib; anti-cancer treatment within 4 weeks clears 2 Nov + 28",
+   "tool_said": "2026-11-30"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT06107608",
+   "date": "2026-11-16",
+   "out": "Epidermal growth factor receptor (EGFR), anaplastic lymphoma kinase (ALK) and c-ros oncogene (ROS1) mutations",
+   "why": "exclusion; systemic therapy within 2 weeks clears 2 Nov + 14",
+   "tool_said": "2026-11-16"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT07830342",
+   "date": "2026-11-21",
+   "unknown": "a lesion that can be removed to grow cells from",
+   "why": "systemic anticancer therapy within 4 weeks: 24 Oct + 28",
+   "tool_said": "2026-11-21"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT06712810",
+   "date": "2026-11-17",
+   "out": "Patients must meet one of the following criteria: Relapsed/refractory patients with Erdheim-Chester disease, ...",
+   "why": "blood cancers only; targeted therapy <= 2 weeks clears on day 15",
+   "tool_said": "2026-11-17"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT07232420",
+   "date": "2026-11-21",
+   "also": "2027-02-11",
+   "why": "chemotherapy or immunotherapy within 4 weeks or 5 half-lives, not said which wins: 24 Oct + 28 days, or 110 days for pembrolizumab",
+   "tool_said": "2026-11-21"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT04375904",
+   "date": "2027-01-24",
+   "out": "Evidence of regional (nodal) or distant metastases ... for patients with primary NSCLC",
+   "why": "Dana has a rib metastasis; chemotherapy within 3 months clears 24 Jan 2027",
+   "tool_said": "2027-01-24"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT07405190",
+   "date": null,
+   "out": "Participants previously treated with immune checkpoint inhibitors",
+   "why": "exclusion; Dana had pembrolizumab, and she has none of the mutations it asks for",
+   "tool_said": "ruled out"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT05852990",
+   "date": null,
+   "unknown": "whether an older EGFR drug (first or second generation) is planned for him",
+   "tool_said": "open"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT06692738",
+   "date": null,
+   "why": "untreated stage IV squamous cancer, PD-L1 20%, breast cancer more than 2 years ago; the text states no performance score",
+   "tool_said": "open"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT04151940",
+   "date": null,
+   "out": "patients who have not received chemotherapy or immunotherapy for their advanced disease",
+   "why": "Dana has had both",
+   "tool_said": "ruled out"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT02448992",
+   "date": null,
+   "out": "Have received prior cranial irradiation",
+   "why": "exclusion; Marcus had brain radiosurgery. The trial is for people after definitive surgery",
+   "tool_said": "open"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT07306624",
+   "date": "2026-11-21",
+   "unknown": "BTN1A1 score of at least 50",
+   "why": "antibodies within 4 weeks: 24 Oct + 28; chemotherapy 14 days and limited radiation 2 weeks are over",
+   "tool_said": "2026-11-21"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT07339176",
+   "date": "2026-11-12",
+   "unknown": "a tumour that can be injected",
+   "why": "2 weeks or 5 half-lives, whichever is shorter: 5 x 48 hours after 2 Nov",
+   "tool_said": "2026-11-16"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT06079970",
+   "date": null,
+   "unknown": "whether a bronchoscopy is still needed for a lesion in the lung",
+   "tool_said": "open"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT04728724",
+   "date": null,
+   "out": "stage III confirmed by imageological examinations",
+   "why": "Marcus has stage IV disease and an EGFR mutation",
+   "tool_said": "ruled out"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT06767514",
+   "date": null,
+   "out": "No prior systemic treatment for metastatic NSCLC",
+   "why": "Dana has had chemotherapy and pembrolizumab",
+   "tool_said": "ruled out"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT07483112",
+   "date": null,
+   "out": "First-line palliative PD-1/PD-L1-targeted monotherapy ... indicated per local investigator",
+   "why": "Dana's first line is behind her",
+   "tool_said": "2027-04-24"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT04886804",
+   "date": null,
+   "out": "documented human epidermal growth factor receptor 2 (HER2) mutation",
+   "why": "Helen has none; the title says so too. Palliative radiation outside the chest needs one week, which is over",
+   "tool_said": "ruled out"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT07777614",
+   "date": "2027-01-24",
+   "out": "Evidence of regional (nodal) or distant metastases ... for patients with primary NSCLC",
+   "why": "chemotherapy within 3 months clears 24 Jan 2027",
+   "tool_said": "2027-01-24"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT05802186",
+   "date": null,
+   "unknown": "whether focused radiotherapy to a lung tumour is planned for her",
+   "tool_said": "open"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT04585750",
+   "date": "2026-11-23",
+   "also": "2026-11-12",
+   "unknown": "a TP53 Y220C mutation",
+   "why": "21 days (or 5 half-lives), not said which wins: 2 Nov + 21, or + 10",
+   "tool_said": "2026-11-23"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT05435248",
+   "date": "2026-11-16",
+   "unknown": "an EGFR C797S mutation, for the later phases",
+   "why": "targeted small molecules within 14 days: 2 Nov + 14",
+   "tool_said": "2026-11-16"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT06616766",
+   "date": null,
+   "out": "Documented HER2 aberration or EGFR mutation",
+   "why": "Dana has neither",
+   "tool_said": "ruled out"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT04300556",
+   "date": "2026-11-21",
+   "out": "History of chest radiotherapy ... chest wall radiation ... > 2 years before starting study treatment",
+   "why": "Dana's rib radiotherapy ended 18 days ago. Antibodies and immunotherapy at least 4 weeks: 24 Oct + 28; chemotherapy and radiation more than 3 weeks clear earlier",
+   "tool_said": "2026-11-21"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT06401824",
+   "date": "2026-11-21",
+   "out": "At least one untreated brain metastasis",
+   "why": "Dana has none; biologic agent within 4 weeks clears 24 Oct + 28",
+   "tool_said": "2026-11-21"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT06066138",
+   "date": null,
+   "unknown": "whether her doctors would choose atezolizumab",
+   "tool_said": "open"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT07259226",
+   "date": "2026-11-11",
+   "unknown": "whether an antibody-drug conjugate is indicated for her",
+   "why": "palliative radiation under 14 days: 28 Oct + 14",
+   "tool_said": "2026-11-11"
+  },
+  {
+   "patient": "dana",
+   "nct": "NCT07390838",
+   "date": "2026-11-14",
+   "why": "chemotherapy or immunotherapy within 3 weeks: 24 Oct + 21; palliative radiotherapy sets no wait",
+   "tool_said": "2026-11-14"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT06343402",
+   "date": null,
+   "out": "non-small cell lung cancer with a KRAS G12C mutation",
+   "why": "Marcus has an EGFR mutation instead",
+   "tool_said": "ruled out"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT05940532",
+   "date": null,
+   "out": "Subjects with driver gene mutations(EGFR mutation, ALK fusion, etc.)",
+   "why": "exclusion; the trial is also for stage III",
+   "tool_said": "ruled out"
+  },
+  {
+   "patient": "marcus",
+   "nct": "NCT05194982",
+   "date": "2026-11-12",
+   "why": "4 weeks or 5 half-lives, whichever is shorter: 5 x 48 hours after 2 Nov",
+   "tool_said": "2026-11-12"
+  },
+  {
+   "patient": "helen",
+   "nct": "NCT06515990",
+   "date": "2028-03-20",
+   "also": "2026-11-11",
+   "out": "have progressed on standard therapy, or intolerant to standard therapy",
+   "why": "Helen is untreated. Another active cancer within 5 years: 20 Mar 2023 + 5 years if her breast cancer counts, otherwise limited radiotherapy 14 days",
+   "tool_said": "2028-03-20"
+  }
+ ]
+}

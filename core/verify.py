@@ -65,7 +65,10 @@ _NUMBER = re.compile(r"(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?|\b(?:one|two|three|four
 _IMPLICIT_ONE = re.compile(r"\bprior(?:\s*/\s*concomitant)?\s+(?:systemic\s+)?(?:anti-?cancer\s+)?(?:therapy|treatment|"
                            r"chemotherapy)\s+for\s+(?:the\s+)?(?:stage\s+IV|metastatic|advanced|recurrent)"
                            r"|\b(?:has|have)\s+(?:undergone|received)\s+any\s+(?:prior\s+)?(?:systemic\s+)?anti-?(?:cancer|tumou?r)\s+"
-                           r"(?:treatment|therapy)\s+for\s+(?:the\s+)?(?:NSCLC|lung\s+cancer|stage\s+IV|metastatic|advanced|recurrent)", re.I)
+                           r"(?:treatment|therapy)\s+for\s+(?:the\s+)?(?:NSCLC|lung\s+cancer|stage\s+IV|metastatic|advanced|recurrent)"
+                           # "failed standard therapy" says there was at least one
+                           r"|\b(?:progress\w*|fail\w*|refractory|relapse\w*|exhausted|resistant)\b[^.;]{0,60}\bstandard\b"
+                           r"|\bstandard\b[^.;]{0,20}\b(?:therapy|treatment)\s+ha(?:s|ve)\s+failed", re.I)
 _IMPLICIT_ZERO = re.compile(r"na[iï]ve|newly[- ]diagnosed|no\s+(?:prior|previous)|not\s+(?:have\s+)?(?:previously\s+)?received|"
                             r"untreated|previously\s+untreated|no\s+previous\s+line", re.I)
 # "Patients with ROS1 fusions are eligible provided they progressed on a TKI"

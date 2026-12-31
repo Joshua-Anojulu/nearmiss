@@ -22,6 +22,10 @@
 3. matching     each fictional patient against all 1,087 trials: what a yes/no
                 matcher would report against what Nearmiss reports.
 
+4. audit        71 pairs of a patient and a trial, judged from the trial's text
+                without seeing the tool's answer (data/audit/GUIDE.md): does
+                the current build agree?
+
     python eval.py                       everything, offline, no key
     python eval.py --study extraction
     python eval.py --extractor claude    model extraction for study 1 (needs a key)
@@ -33,11 +37,12 @@ import argparse
 import copy
 import json
 from collections import Counter, defaultdict
+from datetime import date
 from pathlib import Path
 
 from core.criteria import Line, split
 from core.extract import DEFAULT_MODEL, ClaudeExtractor, extract_line
-from core.match import EVENT_FOR
+from core.match import EVENT_FOR, match_trial
 from core.pipeline import extract_and_verify, load_profile, load_studies, profiles, read_from_criteria, run
 from core.schema import NEGATE, VARIABLES, Criterion
 from core.units import normalise
@@ -390,11 +395,71 @@ def study_matching() -> dict:
 
 
 # ---------------------------------------------------------------------------
+# 4. the audit
+
+AUDITS = ROOT / "data" / "audit"
+
+
+def judge_item(item: dict, answer: str) -> tuple[str, bool | None]:
+    """(what kind of answer it is, whether the audit agrees). None means
+    unsettled: it turns on something the profile does not say."""
+    accepted = {item["date"] or "none", item.get("also", item["date"] or "none")}
+    if answer == "open":
+        if "none" not in accepted or item.get("out"):
+            return "open", False
+        return "open", None if item.get("unknown") else True
+    if answer in ("ruled out", "lab value"):
+        return answer, bool(item.get("out")) if answer == "ruled out" else None
+    return "dated", answer in accepted
+
+
+def score_audit(items: list[dict], answers: list[str]) -> dict:
+    tally = Counter(judge_item(item, answer) for item, answer in zip(items, answers))
+    count = lambda kind: sum(n for (k, _), n in tally.items() if k == kind)  # noqa: E731
+    return {"dates_right": tally[("dated", True)], "dated": count("dated"),
+            "shut_out_anyway": sum(bool(i.get("out")) for i, a in zip(items, answers) if judge_item(i, a)[0] == "dated"),
+            "ruled_out_holds": tally[("ruled out", True)], "ruled_out": count("ruled out"),
+            "open": tally[("open", True)], "open_unsettled": tally[("open", None)], "not_open": tally[("open", False)]}
+
+
+def _answer(item: dict, study: dict, records: list, as_of: date) -> str:
+    verdict = match_trial(study["nct"], study["title"], records, load_profile(item["patient"]), as_of)
+    return {"eligible_now": "open", "ineligible": "ruled out", "eligible_if": "lab value"}.get(verdict.status) \
+        or verdict.eligible_on.isoformat()
+
+
+def study_audit(extracted: dict | None = None) -> dict:
+    print(rule("4. AUDIT: against verdicts written down blind (data/audit/GUIDE.md)"))
+    studies = {s["nct"]: s for s in load_studies()}
+    results = {}
+    for path in sorted(AUDITS.glob("*.json")):
+        payload = json.load(open(path, encoding="utf-8"))
+        items = payload["items"]
+        records = extracted or extract_and_verify([studies[n] for n in dict.fromkeys(i["nct"] for i in items)])
+        now = [_answer(i, studies[i["nct"]], records[i["nct"]], date.fromisoformat(payload["as_of"])) for i in items]
+        then = [i["tool_said"] for i in items]
+        print(f"\n{path.name}: {len(items)} items")
+        for when, answers in (("when judged", then), ("now", now)) if then != now else (("now, as when judged", now),):
+            r = score_audit(items, answers)
+            low, high = wilson(r["dates_right"], r["dated"])
+            print(f"  {when}: {r['dates_right']} of {r['dated']} dates right [{low:.2f}, {high:.2f}], in {r['shut_out_anyway']} of them "
+                  f"another rule shuts the patient out anyway;\n    {r['ruled_out_holds']} of {r['ruled_out']} rule-outs hold; "
+                  f"shown as open: {r['open']} open, {r['open_unsettled']} unsettled, {r['not_open']} not open")
+            results[f"{path.stem} {when}"] = r
+        wrong = [(i, a) for i, a in zip(items, now) if judge_item(i, a)[1] is False]
+        for item, answer in wrong:
+            kind = judge_item(item, answer)[0]
+            truth = item.get("out") if kind == "open" and item.get("out") else item["date"] or "no waiting period"
+            print(f"    disagrees on {item['nct']}, {item['patient']}: tool {answer}, audit: {truth[:90]}")
+    return results
+
+
+# ---------------------------------------------------------------------------
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--study", choices=("all", "extraction", "verifier", "matching"), default="all")
+    parser.add_argument("--study", choices=("all", "extraction", "verifier", "matching", "audit"), default="all")
     parser.add_argument("--extractor", choices=("rules", "claude"), default="rules")
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--json", type=Path)
@@ -406,6 +471,8 @@ def main(argv: list[str] | None = None) -> int:
         out["verifier"] = study_verifier()
     if args.study in ("all", "matching"):
         out["matching"] = study_matching()
+    if args.study in ("all", "audit"):
+        out["audit"] = study_audit()
     if args.json:
         args.json.write_text(json.dumps(out, indent=2, default=str), encoding="utf-8")
         print(f"\nwrote {args.json}")

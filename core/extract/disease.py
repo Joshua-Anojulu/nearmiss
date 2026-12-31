@@ -43,6 +43,10 @@ BIOMARKERS = [
 ]
 _ALTERATION = re.compile(r"mutat|mutant|alteration|rearrang|fusion|translocation|positive|negative|wild[- ]?type|status|amplif|exon|variant|driver|del|insertion|L858R|T790M|G12C|V600|skipping|aberration", re.I)
 
+# "EGFR, anaplastic lymphoma kinase (ALK) and c-ros oncogene (ROS1) mutations":
+# the word that makes it a rule stands at the end of the list.
+_GENE_LIST = re.compile(r"^[)\s]*(?:,|/|and|or)(?:(?!\b(?:inhibitor|therap|treat|antibod|must|who|with|is|are|in)\w*\b)[\w\s,()/&+-]){0,170}?"
+                        r"\b(?:mutations?|alterations?|fusions?|re-?arrangements?|translocations?|aberrations?)\b", re.I)
 # "Harboring a KRAS G12D mutation", "RAS-mutated", "KRAS mutation positive". A
 # G12C mutation has its own variable. Until December 2026 none of these had a
 # place in the schema, and a trial for KRAS G12D stayed open to everybody.
@@ -112,6 +116,19 @@ _NO_OPERATION = re.compile(r"\b(?:not|no|never|without|unsuitable|ineligible|ino
                            r"|metasta\w*|advanced|stage\s+IV|biopsy|if|whether|both)\b", re.I)
 
 
+# "At least one untreated brain metastasis": a trial for people who have one.
+_NEEDS_BRAIN_METASTASIS = re.compile(r"^\W*(?:(?:must\s+have|has|have|with|presence\s+of)\s+)?(?:at\s+least\s+(?:one|1)|one\s+or\s+more|≥\s*1|1\s*(?:-|to)\s*\d+)"
+                                     r"\s+(?:[\w-]+\s+){0,4}?(?:brain|intracranial|cerebral)\s+(?:metasta|lesion)", re.I)
+
+
+def brain_records(line: Line) -> list[Criterion]:
+    found = _NEEDS_BRAIN_METASTASIS.search(line.text) if line.section == "inclusion" else None
+    if not found:
+        return []
+    return [Criterion(line.section, "brain_metastases", "present", None, "",
+                      clause_around(line.text, found.start(), found.end()), 0.7, source="rules")]
+
+
 def operation_records(line: Line) -> list[Criterion]:
     found = _LUNG_OPERATION.search(line.text) if line.section == "inclusion" else None
     if not found:
@@ -156,7 +173,7 @@ def marker_records(line: Line) -> list[Criterion]:
     for name, cue in BIOMARKERS:
         for match in re.finditer(cue, text, re.I):
             window = text[max(0, match.start() - 50): match.end() + 60]
-            if not _ALTERATION.search(window):
+            if not _ALTERATION.search(window) and not _GENE_LIST.match(text[match.end():]):
                 continue
             clause = clause_around(text, match.start(), match.end())
             if name == "egfr_mutation" and re.search(r"EGFR[- ]?TKI|tyrosine\s+kinase\s+inhibitor|osimertinib|gefitinib|erlotinib|afatinib", clause, re.I) \
@@ -277,6 +294,13 @@ def prior_line_records(line: Line) -> list[Criterion]:
     if match and not out:
         out.append(Criterion(line.section, "prior_lines", "==", 0, "lines",
                              clause_around(text, match.start(), match.end()), 0.7, source="rules"))
+    # "Who have failed standard therapy or for whom none is available" leaves out
+    # a patient who has had no treatment at all.
+    match = _FAILED_STANDARD.search(text) if line.section == "inclusion" and not out else None
+    if match:
+        clause = clause_around(text, match.start(), match.end())
+        if not _MAY_REFUSE.search(clause):
+            out.append(Criterion(line.section, "prior_lines", ">=", 1, "lines", clause, 0.6, source="rules"))
     # "Prior/concomitant therapy for stage IV disease" under exclusion rules out
     # anyone already treated for advanced disease; it was missed entirely.
     match = _PRIOR_FOR_ADVANCED.search(text)
@@ -287,6 +311,12 @@ def prior_line_records(line: Line) -> list[Criterion]:
                              clause_around(text, match.start(), match.end()), 0.65, source="rules"))
     return out
 
+
+_FAILED_STANDARD = re.compile(
+    r"\b(?:progress\w*|failed|fail|failure|refractory|relapsed?|exhausted|resistant)\b(?:(?!\bfirst\b)[^.;,]){0,45}?\bstandard\b[^.;]{0,25}?"
+    r"\b(?:therap\w+|treatments?|care|chemotherap\w+)|\bstandard\s+(?:of\s+care\s+)?(?:therapy|treatment)\s+(?:has|have)\s+failed", re.I)
+# Someone untreated can also refuse the standard, or not be suited to it.
+_MAY_REFUSE = re.compile(r"refus\w*|declin\w*|unwilling|unsuit\w*|not\s+suit\w*|inappropriate|ineligible|not\s+eligible|unable|na[iï]ve|unless|no\s+prior", re.I)
 
 _PRIOR_FOR_ADVANCED = re.compile(
     r"\bprior(?:\s*/\s*concomitant)?\s+(?:systemic\s+)?(?:anti-?cancer\s+)?(?:therapy|treatment|chemotherapy)\s+for\s+"
@@ -404,7 +434,7 @@ def stage_records(line: Line) -> list[Criterion]:
 STAGE_IV = ["IV", "IVA", "IVB", "IVC", "metastatic"]
 _NO_DISTANT = re.compile(r"^\W*(?:no|without|absence\s+of)\s+(?:evidence\s+of\s+)?(?:any\s+)?(?:distant|systemic|extra-?thoracic)"
                          r"\s+metasta|\b(?:T\w{0,3}\s*N\w{0,3}\s*)?M0\b(?![^.;]{0,20}M1)", re.I)
-_DISTANT = re.compile(r"^\W*(?:(?:presence|evidence)\s+of\s+|patients\s+with\s+|known\s+)?(?:(?:regional|nodal|local)\s+or\s+)?"
+_DISTANT = re.compile(r"^\W*(?:(?:presence|evidence)\s+of\s+|patients\s+with\s+|known\s+)?(?:(?:regional|nodal|local)\s*(?:\([^)]*\)\s*)?or\s+)?"
                       r"(?:distant|systemic|extra-?thoracic)\s+metasta", re.I)
 
 
