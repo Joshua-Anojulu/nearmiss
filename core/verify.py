@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import re
 
-from .criteria import ALTERNATIVES
+from .criteria import ALTERNATIVES, split
 from .schema import PRESENCE, Criterion, VARIABLES, validate
 from .units import normalise
 
@@ -555,7 +555,6 @@ def verify(record: Criterion, line_text: str, section: str, context: str = "") -
 def verify_all(records: list[Criterion], lines_by_number: dict | None = None,
                trial_text: str = "") -> list[Criterion]:
     """Annotate each record in place with verified/verify_reasons."""
-    from .criteria import split
     for record in records:
         line_text, section, context = trial_text, record.polarity, ""
         if lines_by_number is not None:
@@ -573,6 +572,5 @@ def verify_all(records: list[Criterion], lines_by_number: dict | None = None,
 
 
 def verify_trial(nct: str, criteria_text: str, records: list[Criterion]) -> list[Criterion]:
-    from .criteria import split
     lines = {l.number: l for l in split(nct, criteria_text)}
     return verify_all(records, lines)

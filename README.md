@@ -12,7 +12,7 @@ This is a prototype. It is not medical advice, no clinician has reviewed it, and
 
 - **You can re-run this.** `python eval.py` scores the extractor against 60 criterion lines labelled by a separate AI agent that never saw it, puts the verifier against 769 corrupted rules, and matches all three patients against all 1,087 trials. `python -m pytest` runs 198 tests, 7 of which pin the numbers on this page to a real run of the whole pipeline.
 - **You cannot re-run this.** The four independent audits below. Their verdict files are not in this repository, so for those numbers you have my summary and nothing to check it against.
-- **This never ran at all.** The project was specified around a model reading the criteria, and `core/extract.py` has that path (`--extractor claude`). It has never been called with an API key, and there is no result from it in this repository. Every number on this page comes from the rule extractor instead.
+- **This never ran at all.** The project was specified around a model reading the criteria, and `core/extract/model.py` has that path (`--extractor claude`). It has never been called with an API key, and there is no result from it in this repository. Every number on this page comes from the rule extractor instead.
 
 ## Try it
 
@@ -54,7 +54,7 @@ Every trial on the page also says how many of its criteria were not checked, and
 
 1. **Split** (`core/criteria.py`). Each trial's free text becomes numbered lines, each under its inclusion or exclusion heading. Sponsors write those headings many ways ("Select Exclusion Criteria:", "4.2 Exclusion Criteria", "Participants are excluded from the study if any of the following criteria apply:"). 48 trials use one that a plain heading match misses, and until the second audit every exclusion in them was read as a requirement. Lines nested under "one of the following" or "with the following exceptions" are marked, because none of them is a requirement on its own: 151 trials have such a list, and reading each alternative separately demanded "no brain metastases" and "untreated brain metastases" of the same patient. Lines under a heading for one cohort ("Module 2 specific inclusion criteria") or for someone other than the patient ("Caregiver inclusion criteria") are marked the same way.
 
-2. **Extract** (`core/extract.py`). Rules turn each line into records: the variable (48 of them, from ECOG to time since radiotherapy), the comparison, the value and unit, which treatments a washout covers ("chemotherapy, radiotherapy, or surgery within 21 days" is three rules; "6 weeks for nitrosoureas" applies only to nitrosoureas), and the exact words it came from. 17,889 records over the 1,087 trials.
+2. **Extract** (`core/extract/`). Rules turn each line into records: the variable (48 of them, from ECOG to time since radiotherapy), the comparison, the value and unit, which treatments a washout covers ("chemotherapy, radiotherapy, or surgery within 21 days" is three rules; "6 weeks for nitrosoureas" applies only to nitrosoureas), and the exact words it came from. 17,889 records over the 1,087 trials.
 
 3. **Verify** (`core/verify.py`). A second reader, written separately so that it does not share the extractor's blind spots, checks every record against its own sentence. Is the quote there, is the number stated (allowing unit conversion), is it attached to this variable and not its neighbour, does the sentence's comparison match, is the value in the variable's domain, is it an age rather than a duration, is it one of several alternatives. It also refuses records that read their sentence correctly but cannot be applied to this patient: a limit for one part of a trial ("≤75 years old (stage Ia)"), or a rule for a cohort with another cancer in a basket trial. A record that fails any check is never used for or against anyone. It becomes "not checked". 1,848 of the 17,889 records fail, 10.3%.
 
@@ -137,7 +137,7 @@ Read together: the dates are the strongest claim on the page, a permanent rule-o
 build_web.py          page data: runs the pipeline, writes web/data.js
 eval.py               every measurement above
 core/criteria.py      lines, sections, lists of alternatives and exceptions
-core/extract.py       rule extractor, and the model extractor that has never run
+core/extract/         rule extractor by topic, and the model extractor that has never run
 core/verify.py        the independent second reading
 core/schema.py        variables, record format, domains
 core/units.py         unit conversion

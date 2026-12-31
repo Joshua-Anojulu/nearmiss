@@ -11,7 +11,7 @@ import pytest
 
 from core.calendar import build_calendar
 from core.criteria import Line, split
-from core.extract import (_stage_values, extract_line, parse_model_output,
+from core.extract import (stage_values, extract_line, parse_model_output,
                           response_text)
 from core.match import evaluate, match_trial
 from core.schema import Criterion, validate
@@ -343,7 +343,7 @@ def test_excluding_palliative_means_radical():
 ])
 def test_stage_lists(span, expected):
     """'IIIB/C or IV' lost 'or IV', which would have excluded every stage IV patient."""
-    assert _stage_values(span) == expected
+    assert stage_values(span) == expected
 
 
 def test_negation_covers_a_list_of_markers():

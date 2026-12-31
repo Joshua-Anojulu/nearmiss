@@ -32,12 +32,11 @@ from __future__ import annotations
 import argparse
 import copy
 import json
-import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from core.criteria import Line
-from core.extract import DEFAULT_MODEL, ClaudeExtractor, RuleExtractor, extract_line
+from core.criteria import Line, split
+from core.extract import DEFAULT_MODEL, ClaudeExtractor, extract_line
 from core.match import EVENT_FOR
 from core.pipeline import extract_and_verify, load_profile, load_studies, profiles, run
 from core.schema import NEGATE, VARIABLES, Criterion
@@ -165,7 +164,6 @@ def study_extraction(extractor_name: str = "rules", model: str = DEFAULT_MODEL) 
     by_kind = defaultdict(Counter)
     missed, spurious_all, wrong_value = [], [], []
     verified_tally = Counter()
-    from core.criteria import split
     studies_by_id = {s["nct"]: s for s in load_studies()}
     split_lines = {}
     for nct in {r["nct"] for r in rows}:
