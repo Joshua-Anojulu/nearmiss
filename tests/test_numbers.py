@@ -9,7 +9,9 @@ point. When the change is wanted, fix the README in the same commit.
 from __future__ import annotations
 
 import json
+import re
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -104,6 +106,34 @@ def test_the_audit_figures(built):
     assert [(r["ruled_out_holds"], r["ruled_out"]) for r in rounds] == [(12, 12), (2, 4), (5, 5)]
     assert [(r["limit_holds"], r["limits"], r["limit_but_shut_out_anyway"]) for r in rounds] == [(0, 0, 0), (0, 0, 0), (12, 14, 5)]
     assert [sum(r[k] for r in rounds) for k in ("open", "open_unsettled", "not_open")] == [7, 9, 5]
+
+
+def test_the_readme_and_the_summary_quote_this_run(built):
+    """Both are written by hand, so every figure is looked for in their text."""
+    root = Path(__file__).resolve().parent.parent
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    summary = (root / "docs" / "one_page.html").read_text(encoding="utf-8")
+    for name, (now, dated, labs, out, soon, _) in EXPECTED.items():
+        who = name.capitalize()
+        assert re.search(rf"\| {who} [^|]*\| {now} \| {soon} \({dated}\) \| {labs} \| {out} \|", readme), who
+        assert re.search(rf"<th>{who}[^<]*</th><td>{now}</td><td><mark>{soon}</mark></td><td>{labs}</td>", summary), who
+
+    records = read_from_criteria(built[1])
+    refused = sum(1 for r in records if not r.verified)
+    assert f"{refused:,} of the {len(records):,} fail, {refused / len(records):.1%}" in readme
+    assert f"{len(records):,} rules" in summary and f"{refused / len(records):.1%}" in summary
+
+    rounds = [r for when, r in study_audit(built[1]).items() if not when.endswith(" now")]
+    cells = lambda right, of: " | ".join(f"{r[right]} of {r[of]}" if r[of] else "not judged" for r in rounds)  # noqa: E731
+    for label, right, of in (("The date was right", "dates_right", "dated"),
+                             ("With a date, but shut out by another rule that was missed", "shut_out_anyway", "dated"),
+                             ("The test result named does stand in the way", "limit_holds", "limits"),
+                             ("With a test result, but shut out by another rule that was missed", "limit_but_shut_out_anyway", "limits"),
+                             ("Rightly ruled out", "ruled_out_holds", "ruled_out")):
+        assert f"| {label} | {cells(right, of)} |" in readme
+    later = rounds[1:]
+    dates = f"{sum(r['dates_right'] for r in later)} of {sum(r['dated'] for r in later)}"
+    assert f"{dates} were right" in readme and f"{dates} right" in summary
 
 
 def test_every_rule_the_audit_quotes_is_in_the_trial(built):

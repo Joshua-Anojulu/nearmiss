@@ -1,18 +1,12 @@
 # Nearmiss
 
-Nearmiss reads the entry rules of 1,087 lung cancer trials that are looking for patients, and finds the ones that are turning a particular patient away only because something happened too recently. For each of those it gives the day the wait is over, the sentence in the trial's own rules that sets the wait, and the sum behind the date.
+Some cancer trials turn a patient away today and could take them in two weeks, because the last treatment has to be a certain time ago. A search that answers yes or no leaves those trials out. Nearmiss reads the entry rules of 1,087 lung cancer trials that are looking for patients, and works out the day each one opens.
 
-![The Nearmiss page for Dana R., an invented patient, on 7 November 2026. The headline says 85 trials turn her away today only because it is too soon, and the first opens the next day. Under it a chart of yellow bars runs from her last treatment to the day each group of trials opens, from 8 November to October 2027.](docs/page.png)
+![The Nearmiss page for Dana, an invented patient. Its headline says that 79 trials turn her away today and the only reason found is that it is too soon. Below it, yellow bars run from her last treatment to the day each group of trials opens. The day moves from 7 November to 7 December, and one bar after another turns green: 66 of the 79 are open on 21 November.](docs/days.gif)
 
-Each bar runs from the treatment that blocks a group of trials to the day those trials open. A separate AI agent that never saw the code judged 19 dates like these, drawn across the three invented patients, on the build in this repository. 15 were right, 1 was early, and 3 should not have been dates at all. In 6 of the 19, some other rule of the trial shuts the patient out anyway, so "only because it is too soon" is an upper bound. [What it found](#the-audits).
+The dates are not perfect. In two blind checks 20 of 23 were right, and in 4 of the 23 the trial had another rule against the patient that Nearmiss had missed. [How that was checked](#how-good-it-is).
 
 This is a prototype. It is not medical advice, no clinician has reviewed it, and all three patients in it are invented.
-
-## What is measured here, and what is not
-
-- **You can re-run this.** `python eval.py` scores the extractor against 60 criterion lines labelled by a separate AI agent that never saw it, puts the verifier against 769 corrupted rules, and matches all three patients against all 1,087 trials. `python -m pytest` runs 198 tests, 7 of which pin the numbers on this page to a real run of the whole pipeline.
-- **You cannot re-run this.** The four independent audits below. Their verdict files are not in this repository, so for those numbers you have my summary and nothing to check it against.
-- **This never ran at all.** The project was specified around a model reading the criteria, and `core/extract/model.py` has that path (`--extractor claude`). It has never been called with an API key, and there is no result from it in this repository. Every number on this page comes from the rule extractor instead.
 
 ## Try it
 
@@ -20,138 +14,132 @@ This is a prototype. It is not medical advice, no clinician has reviewed it, and
 git clone https://github.com/Joshua-Anojulu/nearmiss
 ```
 
-Then open `nearmiss/web/index.html` in a browser. There is nothing to install and no server to start: the page reads a data file that is already in the repository.
+Then open `nearmiss/web/index.html` in a browser. There is nothing to install and no server to start.
 
-To build that file and the measurements yourself:
+Drag the day and trials open. Or change the patient, and all 1,087 trials are matched again in the browser. Marcus has 92 platelets, just under the limit of 100 that many trials set. With 100, 40 more trials are open to him today and 16 more get a date:
 
-```
-python build_web.py     # extract, verify and match all 1,087 trials, writes web/data.js (about 20 s)
-python eval.py          # the extraction, verifier and matching numbers below, offline, no key (about 20 s)
-python -m pytest        # 198 tests (about 20 s)
-```
+![A sentence with boxes to fill in: "What if Marcus were 55, had his last dose 5 days ago and his radiotherapy 145 days ago, with 100 platelets and a performance score of 1?" Below it a bar divides the 1,087 trials: 260 open, 40 more than before, 67 open on a known date, 16 more, 9 hinge on a test result, 56 fewer, and 751 ruled out.](docs/what-if.png)
 
-Python 3.10 or later and the standard library. `pytest` is needed for the tests, `anthropic` only for the model extractor that has never run. I ran all three commands on Python 3.10 and 3.13.
+Every date shows the trial's own sentence that sets it, and the sum:
 
-## What one patient sees
+![One opening date on the page: Sunday 8 November, the AURORA trial. The sentence "Cytotoxic chemotherapy: > 14 days from the last dose" is marked, then the sum, 24 October plus 15 days, then the note "32 other rules met, none left unchecked".](docs/trial.png)
 
-The three invented patients, as of 7 November 2026, against the same 1,087 trials:
+## What a yes/no search leaves out
 
-| Patient | A yes/no search | Opens on a known date, next 12 months | Hinges on a lab value or score | Ruled out | First date |
+The three invented patients on 7 November 2026, against the same 1,087 trials:
+
+| Patient | Open today | Open on a known date | Hinge on a test result | Ruled out | First date |
 |---|---|---|---|---|---|
-| Dana R., 62, progressed on chemo-immunotherapy, last dose 14 days ago | 324 | 85 (89 counting later dates) | 25 | 649 | Sun 8 Nov 2026 |
-| Marcus T., 55, EGFR-mutant, progressed on osimertinib 5 days ago | 282 | 57 (61) | 81 | 663 | Sun 8 Nov 2026 |
-| Helen K., 76, untreated, ECOG 2, palliative radiotherapy 10 days ago | 120 | 1 (9) | 211 | 747 | Wed 11 Nov 2026 |
+| Dana R., 62, last chemotherapy and immunotherapy 14 days ago | 258 | 79 (80) | 4 | 745 | Sun 8 Nov 2026 |
+| Marcus T., 55, stopped osimertinib 5 days ago, platelets 92 | 220 | 48 (51) | 65 | 751 | Sun 8 Nov 2026 |
+| Helen K., 76, untreated, performance score 2 | 101 | 2 (5) | 127 | 854 | Wed 11 Nov 2026 |
 
-A yes/no search reports the first column and nothing else. Everything to the right of it is what Nearmiss adds.
-
-Dana's first date is a phase 3 trial for non-squamous NSCLC progressing on pembrolizumab, which is her situation (NCT07660094). It asks for more than 14 days since cytotoxic chemotherapy. Her last dose was 24 October, so it opens on 8 November, the day after the search was run.
-
-![One opening date on the page: Sunday 8 November, the AURORA trial. Under the title the protocol sentence "Cytotoxic chemotherapy: > 14 days from the last dose" is marked, then the sum, then the note "31 other criteria met, nothing left unchecked".](docs/trial.png)
-
-Every trial on the page also says how many of its criteria were not checked, and why.
+Known dates are those within 12 months, in brackets all of them. A yes/no search shows the first column and nothing else.
 
 ## How it works
 
-1. **Split** (`core/criteria.py`). Each trial's free text becomes numbered lines, each under its inclusion or exclusion heading. Sponsors write those headings many ways ("Select Exclusion Criteria:", "4.2 Exclusion Criteria", "Participants are excluded from the study if any of the following criteria apply:"). 48 trials use one that a plain heading match misses, and until the second audit every exclusion in them was read as a requirement. Lines nested under "one of the following" or "with the following exceptions" are marked, because none of them is a requirement on its own: 151 trials have such a list, and reading each alternative separately demanded "no brain metastases" and "untreated brain metastases" of the same patient. Lines under a heading for one cohort ("Module 2 specific inclusion criteria") or for someone other than the patient ("Caregiver inclusion criteria") are marked the same way.
+1. **Split** (`core/criteria.py`). A trial's rules are free text. It becomes numbered lines, each under its inclusion or exclusion heading. Sponsors write those headings many ways, and 48 trials use one that a plain match misses. Lines nested under "one of the following" or "with these exceptions" are marked, because none of them is a requirement on its own.
 
-2. **Extract** (`core/extract/`). Rules turn each line into records: the variable (48 of them, from ECOG to time since radiotherapy), the comparison, the value and unit, which treatments a washout covers ("chemotherapy, radiotherapy, or surgery within 21 days" is three rules; "6 weeks for nitrosoureas" applies only to nitrosoureas), and the exact words it came from. 17,889 records over the 1,087 trials.
+2. **Read** (`core/extract/`). Written patterns, no model, turn each line into records: one of 52 variables, a comparison, a value with its unit, which treatments a waiting period covers, and the exact words. That gives 18,237 records. What a trial says only in its title ("for early-stage disease") adds 273, and the age and sex fields of the registry's form add 597.
 
-3. **Verify** (`core/verify.py`). A second reader, written separately so that it does not share the extractor's blind spots, checks every record against its own sentence. Is the quote there, is the number stated (allowing unit conversion), is it attached to this variable and not its neighbour, does the sentence's comparison match, is the value in the variable's domain, is it an age rather than a duration, is it one of several alternatives. It also refuses records that read their sentence correctly but cannot be applied to this patient: a limit for one part of a trial ("≤75 years old (stage Ia)"), or a rule for a cohort with another cancer in a basket trial. A record that fails any check is never used for or against anyone. It becomes "not checked". 1,848 of the 17,889 records fail, 10.3%.
+3. **Check** (`core/verify.py`). A second reader, written separately so that it does not share the first one's blind spots, holds every record against its own sentence. Is the number there, and does it belong to this variable? Does the comparison match? Could anybody have meant it? 2,034 of the 18,237 fail, 11.2%. A record that fails is never used for or against anyone. The page lists it as not checked, with the reason.
 
-4. **Match** (`core/match.py`). Each verified record is a pass, a fail or unknown. A fail is sorted by what would have to happen for it to stop failing. Time passing (a washout, an interval since another cancer, a minimum age) gives a date; a lab value or performance score might change but gets no date; anything else will not change. A washout counts only the treatments it covers: a cell therapy washout does not apply to pembrolizumab, a palliative radiotherapy rule does not apply to radical radiotherapy, and a drug given its own window ("EGFR TKIs within 7 days") is not also held by a general one on the same line. "Within 2 weeks or 5 half-lives, whichever is shorter" is worked out per drug from `data/half_lives.csv`, taken from the US labels, so osimertinib (48 hours) clears in 10 days. Windows in months or years run to the calendar date, not to a count of days.
+4. **Match** (`core/match.py`). A rule the patient fails is sorted by what would have to happen. If time is enough, it gets a date. A blood count or a performance score might change, but nobody knows when, so it gets no date. A mutation or an earlier treatment stays. "Within 2 weeks or 5 half-lives, whichever is shorter" is worked out for each drug, and windows in months run to the calendar date. A trial opens when its last waiting period is over, unless something else has run out by then.
 
-5. **Show** (`build_web.py`, `web/index.html`). A trial whose only failures are timing opens on the latest of their dates. The page leads with those dates.
+5. **Show** (`web/`). The page does the matching again in JavaScript, so that you can move the day and change the patient. `tests/test_page.py` runs both versions on 24 patients and days against every trial, and each rule has to come out the same.
 
-The same path runs for the page, for `eval.py` and for the tests (`core/pipeline.py`), so none of them can be measuring something the others are not.
+## How good it is
 
-## Measured
-
-### Extraction
-
-60 criterion lines from 10 trials, drawn with a seed fixed before any extractor code existed. They were labelled by a separate AI agent working only from `data/LABELLING_GUIDE.md`, never shown the extractor. No clinician labelled them. The extractor was developed on the other 1,077 trials until the first measurement.
-
-| | First run, held out | After fixes, same lines |
-|---|---|---|
-| Precision | 0.793 [0.62, 0.90] (23 of 29) | 0.919 [0.79, 0.97] (34 of 37) |
-| Recall | 0.575 [0.42, 0.71] (23 of 40) | 0.850 [0.71, 0.93] (34 of 40) |
-| Right operator and value, of those found | 23 of 23 | 34 of 34 |
-
-Brackets are 95% Wilson intervals; 40 records is a small sample. Only the first column is a held-out estimate. The fixes after it were made by looking at its failures, and later fixes drew on every trial, including unlabelled lines of these 10. Recall by kind after the fixes: timing 10 of 10, lab and score 4 of 4, permanent 20 of 26.
-
-`eval.py` prints every remaining failure. Three of the six misses are "male and female" read as no restriction rather than as a record about sex, which is by design, since it restricts nothing. Of the three spurious records, two read a condition on a subgroup as a rule for everyone. 36 requirements in those 60 lines cannot be held by the schema at all: rules joined by "or", conditions on a subgroup, requirements about consent or procedures.
-
-### The verifier
-
-On the extractor's own output for those lines, after fixes: of the 36 records it passed, 33 are right and 3 are spurious. In the first run it passed all 6 spurious records, so it is no substitute for a better extractor.
-
-Then every correct labelled record was corrupted in each way the schema allows: operator, value, polarity, presence, an invented quote, and every swap to another variable of the same kind. 769 corruptions, 769 caught. That is a weaker result than it sounds. An earlier version of this test picked one swap per record with Python's `hash()`, which changes between runs, and reported 164 of 164. Made exhaustive it found 11 misses, and the domain check that closed them was written for those 11 records, so the 769 is measured on the records the fix was made for. The verifier also refuses 4 of the 40 correct records.
-
-### The dates
-
-I read every distinct timing rule behind a date for the three patients, 156 at the first pass. About 45 were wrong in recurring ways: ages read as washouts ("Age ≥18 years and suitable for surgery" became 18 years since surgery), co-listed treatments reduced to the one nearest the duration, which gave dates up to a week early, rules about one drug family applied to all therapy, lengths of exposure ("received a PD-1 inhibitor for at least 12 weeks") read as waits, treatments for HIV or angina read as cancer therapy. Each pattern is fixed and has a test. That pass graded my own work, so it is not an estimate of accuracy. The audits below are.
-
-### The audits
-
-Four audits by separate AI agents that never saw the code. Each was given the trials' text, the profiles and the system's conclusions, with the sample drawn by a seed fixed before the results were seen. The numbers are always those of the build the auditor saw, and each round of fixes came after.
-
-| | Dates right | Permanent rule-outs that held | Shown as open today, and really open |
+| Judged blind against the trials' text | First round | Second round | Third round, this version |
 |---|---|---|---|
-| First, 65 verdicts, one rule at a time | 16 of 25 | 19 of 25 | not judged |
-| Second, 50 verdicts, whole trials | 16 of 20 | 12 of 15 | 3 of 15 |
-| Third, 50 verdicts, trials not seen before | 12 of 20 | 10 of 15 | 4 of 15 |
-| Fourth, 49 verdicts, on the build in this repository | 15 of 19 | 12 of 15 | 3 of 15 |
+| The date was right | 18 of 20 | 16 of 19 | 4 of 4 |
+| With a date, but shut out by another rule that was missed | 9 of 20 | 3 of 19 | 1 of 4 |
+| The test result named does stand in the way | not judged | not judged | 12 of 14 |
+| With a test result, but shut out by another rule that was missed | not judged | not judged | 5 of 14 |
+| Rightly ruled out | 12 of 12 | 2 of 4 | 5 of 5 |
+| Shown as open: open, not settled by the record, not open | 3, 7, 2 | 3, 0, 1 | 1, 2, 2 |
 
-The first audit also judged 15 decisions that a washout does not cover this patient's treatment, and found 9 of them right. It had a flaw of my own making: each item showed one rule, and when a sentence holds several ("chemotherapy, targeted therapy or radiation within 21 days") the system stores the others separately, where the judge could not see them. Six of its seven "too lenient" verdicts were covered by a sibling rule. The later audits judge whole trials instead.
+An AI agent judged 99 pairs of a patient and a trial and wrote down its answer before it saw the tool's. It was the same agent that had changed the rules, so it only got trials that had not been used for that. The first two rounds led to fixes. Every verdict is in `data/audit/`, with the reason and the guide it followed.
 
-What the audits kept finding, in order of how much it mattered:
+So the dates are the strongest thing here. "Open today" is the weakest: of 21 such trials 7 were clearly open, 9 turned on something the record does not say, such as an antigen on the tumour, and 5 were not open. The page says so where it lists them.
 
-- **Dates that should not be dates.** An age limit shown as a birthday, a five-year window after gastrointestinal surgery applied to an operation for breast cancer, a radiotherapy rule for curative-intent courses applied to a palliative one. Most of the fourth audit's four wrong dates are of this kind.
-- **Criteria the system misses, so a trial shows as open when it is not.** Stage written without a number ("T1N0M0", "no systemic metastasis"), new wordings of "no prior systemic therapy", cohort structures where no part fits the patient, and requirements the schema cannot hold at all ("an actionable driver mutation", "scheduled for lobectomy").
-- **Rules for one part of a trial applied to the whole of it**, lists read as one item ("adenocarcinoma or squamous cell carcinoma" read as squamous only), and half-life clauses where the sentence does not say which window wins.
+**What no round had found.** Listing every rule that no patient could meet turned up 93 limits on blood counts that were a thousand times too high. The registry writes `1500/mm\^3` with a stray backslash, or with a Greek letter where the micro sign should be, and the unit fell back to billions per litre. Of the 16 trials that seemed to hinge on a test result for Dana, 12 did so only because of mistakes like this. No earlier round had included that group. Now the second reader refuses a limit nobody could have.
 
-Everything the schema can hold is fixed, with a test named after the audit that found it. On the fixed build the second audit's trials agree with the auditor on 47 of 50 and the third audit's on 45 of 50, but those are my check of my own fixes, so they are not estimates. The fourth audit is.
+**Reading the rules.** 60 lines from 10 trials were drawn before any code existed, and labelled by a separate AI agent that never saw it.
 
-A right date is not yet a trial that would take the patient. In 5 of the 20 dates of the second audit and 6 of the 19 of the fourth, a rule of another kind rules the patient out anyway, such as a required mutation the profile says they lack.
+| | First run, held out | Now, same lines |
+|---|---|---|
+| Precision | 0.793 [0.62, 0.90] (23 of 29) | 0.921 [0.79, 0.97] (35 of 38) |
+| Recall | 0.575 [0.42, 0.71] (23 of 40) | 0.875 [0.74, 0.94] (35 of 40) |
+| Right comparison and value, of those found | 23 of 23 | 35 of 35 |
 
-Read together: the dates are the strongest claim on the page, a permanent rule-out holds about four times in five, and "open today" is the weakest thing here. In the last audit 3 of 15 trials shown as open were clearly open, 6 more could not be settled from a profile at all, and 6 were not open. That is why the page leads with dates and labels "open today" as unchecked rather than as eligible.
+Brackets are 95% intervals. Only the first column is a fair estimate, because the fixes were made by looking at its failures. Three of the five misses are "male and female", which restricts nothing.
+
+**The second reader.** Each correct record was spoiled in every way the format allows: 869 planted errors, 869 caught. That sounds better than it is. An earlier test tried fewer errors and caught them all too. Trying every one found 11 misses, and the check that closed them was written for those 11. On real output it is weaker: of the 36 records it passed on the 60 lines, 3 were wrong. It also refuses 4 of the 40 correct ones.
+
+<details>
+<summary>The four audits of November 2026, on earlier versions</summary>
+
+Separate AI agents that never saw the code judged samples of the tool's answers. Their verdict files are not in this repository, so for these numbers there is only this summary.
+
+| | Dates right | With a date, but shut out anyway | Rule-outs that held | Shown as open, and clearly open |
+|---|---|---|---|---|
+| First, 65 answers, one rule at a time | 16 of 25 | not judged | 19 of 25 | not judged |
+| Second, 50 answers, whole trials | 16 of 20 | 5 of 20 | 12 of 15 | 3 of 15 |
+| Third, 50 answers | 12 of 20 | not counted | 10 of 15 | 4 of 15 |
+| Fourth, 49 answers | 15 of 19 | 6 of 19 | 12 of 15 | 3 of 15 |
+
+The first one showed the judge a single rule at a time, so six of its seven "too lenient" verdicts were covered by another rule it could not see. The later ones judged whole trials.
+
+</details>
+
+## Run it yourself
+
+```
+python build_web.py     # reads and checks all 1,087 trials, writes web/data.js (about 20 s)
+python eval.py          # every number above, except the November audits (about 20 s)
+python -m pytest        # 350 tests (about a minute)
+```
+
+Python 3.10 or later and its standard library are enough for the first two. The tests need `pytest`, and Node for the comparison of the two matchers. Eleven of them open the page in a browser and are skipped without Playwright.
+
+**This never ran at all.** The project was planned around a model reading the rules, and `core/extract/model.py` has that path (`--extractor claude`). It has never been called with a key, and there is no result from it here.
 
 ## Limits
 
-- The labels and the audits are by AI agents working from written guides, not by clinicians. A trial coordinator's reading would be the real test.
-- The schema cannot hold requirements such as "an actionable driver mutation", "a known KRAS alteration", "scheduled for lobectomy" or "has received all appropriate therapies", so trials that rest on them can show as open.
-- The schema has no "or" and no conditions. "Patients with treated brain metastases are eligible if stable for 4 weeks" sets a rule for some patients only. Such records are refused, so they count as not checked for everyone.
-- "Open now" means no verified record rules the trial out. Criteria the profile does not cover, or that failed verification, are left unchecked, so it is an upper bound and not a promise.
-- Washout dates come from the profile's last-dose dates. Half-lives are known for four drugs only. Everywhere else the doubtful reading is the one that pushes a date later, never earlier: an unknown half-life gets the stated window, a label with two half-lives (carboplatin: hours for the drug, days for bound platinum) gets the longer, "4 weeks (or 5 half-lives)" with no "whichever" gets the stated window, and a shorter window written for one kind of course at one site ("palliative radiation to the skeleton within 14 days") does not displace the general one.
-- Dates more than 12 months away are listed separately. Most trials will have closed by then.
-- The trials are a snapshot from 30 October 2026. Recruitment changes; a trial on this page may have closed.
+- The labels and the verdicts are by AI agents, not by clinicians. A trial coordinator's reading would be the real test.
+- The format has one "or": two kidney values or two performance scores, of which one is enough. Any other "or", and any rule for some patients only, is refused and counts as not checked.
+- Some rules it cannot hold at all: an antigen on the tumour, "no progression within the last three months", "scheduled for lobectomy". Trials that rest on them can show as open.
+- Known misses from the last round, left as they are so that its numbers stay true: "relapsed or refractory disease" does not shut out an untreated patient, "RET-gene abnormalities" is not read as a RET fusion, and "NSCLC adenocarcinoma" does not shut out a squamous one.
+- Half-lives are known for four drugs. For any other, and where a sentence does not say which of two windows wins, the window stated in days or weeks is used.
+- The trials are a snapshot of 30 October 2026. Some will have closed since, and most will have before a date a year away.
 
 ## Data
 
-`data/studies.json`: the ClinicalTrials.gov API v2 (`/api/v2/studies`), every study matching `query.cond=non-small cell lung cancer`, `filter.overallStatus=RECRUITING`, interventional. Data timestamp 2026-10-30, pulled 2026-10-31, 1,087 studies. The only changes to the text: HTML entities decoded until stable (the API returns some `>` as `&amp;amp;amp;gt;`), markdown backslash escapes removed, `<=` and `>=` written as `≤` and `≥`, `=` and `&` given surrounding spaces, runs of spaces collapsed, and 9 web links replaced with `[link removed]`. The full list is in the file's `normalisation` field.
+`data/studies.json` holds every study that the ClinicalTrials.gov API returned for `query.cond=non-small cell lung cancer`, `filter.overallStatus=RECRUITING`, interventional, on 31 October 2026. The text was only cleaned: HTML entities decoded, `<=` written as `≤`, spaces tidied, most backslash escapes removed, and 9 web links replaced with `[link removed]`. The full list is in the file's `normalisation` field. The escapes that were left, and full-width signs such as `：`, are undone when a trial is read.
 
-`data/profiles/`: the three invented patients. Every fact in them was made up for this project. `data/half_lives.csv`: four drug half-lives with the label each comes from. `data/sigma.csv`: how much each lab value or score usually varies, used to rank "if a value changes" gaps so that a platelet gap and a creatinine gap are comparable. `data/label_task.json`, `data/labeled.json`, `data/LABELLING_GUIDE.md`: the held-out lines, their labels and the guide the labeller worked from.
+`data/profiles/` has the three patients. Every fact in them was made up for this project. `data/half_lives.csv` has four half-lives with the US label each comes from, `data/sigma.csv` how much each value usually varies, and `data/label_task.json`, `labeled.json` and `LABELLING_GUIDE.md` the 60 lines and how they were labelled.
 
 ## Files
 
 ```
-build_web.py          page data: runs the pipeline, writes web/data.js
-eval.py               every measurement above
-core/criteria.py      lines, sections, lists of alternatives and exceptions
-core/extract/         rule extractor by topic, and the model extractor that has never run
-core/verify.py        the independent second reading
-core/schema.py        variables, record format, domains
-core/units.py         unit conversion
-core/match.py         pass, fail, unknown; fixed, timed, mutable; dates
-core/calendar.py      dates to calendar entries
-core/pipeline.py      one path shared by the page, eval and the tests
-web/index.html        the calendar page
-web/data.js           built by build_web.py
-tests/                198 tests, most named after the bug they pin
-Nearmiss_one_page.pdf the one-page summary
+build_web.py             runs the pipeline and writes web/data.js
+eval.py                  the measurements
+core/criteria.py         lines, sections, lists of alternatives and exceptions
+core/extract/            the reader, by topic, and the model path that has never run
+core/verify.py           the second reader
+core/registry.py         age and sex from the registry's form
+core/schema.py, units.py what a record can hold, and unit conversion
+core/match.py            pass, fail or unknown; permanent, a date, or a test result
+core/pipeline.py         one path for the page, eval.py and the tests
+web/                     the page: page.js, the matcher match.js, and data.js, which is built
+data/audit/              99 blind verdicts and their guide
+tests/                   most are named after the mistake they guard against
+Nearmiss_one_page.pdf    a one-page summary, printed from docs/one_page.html
 ```
 
-`.github/workflows/check.yml` runs the tests, `eval.py` and `build_web.py` on Python 3.10 and 3.13 for every push to main and every pull request. No key, no network, nothing paid.
+`.github/workflows/check.yml` runs the tests, `eval.py` and `build_web.py` on Python 3.10 and 3.13 for every push to main and every pull request. It needs no key and costs nothing. The page's two typefaces are in `web/fonts/` with their Open Font License.
 
 ## How this was made
 
-I set the project and its specification. Claude wrote the code, the evaluation, the page and this README in one session under my direction. Separate Claude agents did the checking: one labelled the held-out lines from the guide alone, without seeing the extractor, and four judged sampled verdicts from the sentences and profiles alone, without seeing the code. No clinician has reviewed any of it.
+I set the project and its specification. Claude wrote the code, the evaluation, the page and this README under my direction. Separate Claude agents labelled the 60 lines and judged the November audits without seeing the code. The agent that judged the three rounds of December had changed the code itself, which is why it judged blind and on trials it had not used. No clinician has reviewed any of it.
