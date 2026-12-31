@@ -12,7 +12,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from core.pipeline import extract_and_verify, load_profile, load_studies, run
+from core.pipeline import load_profile, run
 
 HORIZON_DAYS = 365          # the page's "next 12 months", build_web.py
 
@@ -24,12 +24,6 @@ EXPECTED = {
     "helen": (120, 9, 211, 747, 1, "2026-11-11"),
     "marcus": (282, 61, 81, 663, 57, "2026-11-08"),
 }
-
-
-@pytest.fixture(scope="module")
-def built():
-    studies = load_studies()
-    return studies, extract_and_verify(studies)
 
 
 def test_the_cached_trials_are_the_set_the_readme_names(built):

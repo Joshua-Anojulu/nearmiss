@@ -166,11 +166,10 @@ def _date(text) -> date | None:
     return date.fromisoformat(str(text)[:10])
 
 
-def _years_between(start: date, end: date) -> float:
-    years = end.year - start.year - ((end.month, end.day) < (start.month, start.day))
-    anniversary = _add_years(start, years)
-    following = _add_years(start, years + 1)
-    return years + (end - anniversary).days / max((following - anniversary).days, 1)
+def _age(born: date, on: date) -> int:
+    """Whole years, as people and protocols count them: "18 to 75 years" covers
+    someone who is 75 and a half, and "over 70" starts on the 71st birthday."""
+    return on.year - born.year - ((on.month, on.day) < (born.month, born.day))
 
 
 def _calendar_months(record: Criterion) -> int | None:
@@ -200,11 +199,11 @@ def _add_months(start: date, months: int) -> date:
     return date(year, month, 28)
 
 
-def _add_years(start: date, years: int) -> date:
+def _birthday(born: date, age: int) -> date:
     try:
-        return start.replace(year=start.year + years)
-    except ValueError:                       # 29 February
-        return start.replace(year=start.year + years, day=28)
+        return born.replace(year=born.year + age)
+    except ValueError:                       # born on 29 February
+        return date(born.year + age, 3, 1)
 
 
 def _compare(op: str, x: float, threshold: float) -> bool:
@@ -355,14 +354,14 @@ def evaluate(record: Criterion, profile: dict, as_of: date) -> Outcome:
         born = _date(profile.get("dob"))
         if born is None:
             return Outcome(record, "unknown", why_unknown="no date of birth", required=required)
-        age = _years_between(born, as_of)
+        age = _age(born, as_of)
         if _compare(op, age, threshold):
-            return Outcome(record, "pass", patient_value=round(age, 1), required=required)
+            return Outcome(record, "pass", patient_value=age, required=required)
         if op in (">=", ">"):
             whole = math.ceil(threshold) if op == ">=" else math.floor(threshold) + 1
-            return Outcome(record, "fail", "timed", round(age, 1), required,
-                           resolves_on=_add_years(born, int(whole)))
-        return Outcome(record, "fail", "fixed", round(age, 1), required)
+            return Outcome(record, "fail", "timed", age, required,
+                           resolves_on=_birthday(born, int(whole)))
+        return Outcome(record, "fail", "fixed", age, required)
 
     if variable in ("washout_systemic_days", "washout_radiotherapy_days") and \
             (("systemic" in events and variable == "washout_systemic_days") or
