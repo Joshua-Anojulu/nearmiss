@@ -38,7 +38,7 @@ Known dates are those within 12 months, in brackets all of them. A yes/no search
 
 ## How it works
 
-1. **Split** (`core/criteria.py`). A trial's rules are free text. It becomes numbered lines, each under its inclusion or exclusion heading. Sponsors write those headings many ways, and 48 trials use one that a plain match misses. Lines nested under "one of the following" or "with these exceptions" are marked, because none of them is a requirement on its own.
+1. **Split** (`core/criteria.py`). A trial's rules are free text. It becomes numbered lines, each under its inclusion or exclusion heading. Sponsors write those headings many ways, and in 48 trials the exclusion heading is one that a plain match misses. Lines nested under "one of the following" or "with these exceptions" are marked, because none of them is a requirement on its own.
 
 2. **Read** (`core/extract/`). Written patterns, no model, turn each line into records: one of 52 variables, a comparison, a value with its unit, which treatments a waiting period covers, and the exact words. That gives 18,237 records. What a trial says only in its title ("for early-stage disease") adds 273, and the age and sex fields of the registry's form add 597.
 
@@ -98,10 +98,10 @@ The first one showed the judge a single rule at a time, so six of its seven "too
 ```
 python build_web.py     # reads and checks all 1,087 trials, writes web/data.js (about 20 s)
 python eval.py          # every number above, except the November audits (about 20 s)
-python -m pytest        # 350 tests (about a minute)
+python -m pytest        # 351 tests (about a minute)
 ```
 
-Python 3.10 or later and its standard library are enough for the first two. The tests need `pytest`, and Node for the comparison of the two matchers. Eleven of them open the page in a browser and are skipped without Playwright.
+Python 3.10 or later and its standard library are enough for the first two. The tests need `pytest`, and Node for the comparison of the two matchers. Twelve of them open the page in a browser and are skipped without Playwright.
 
 **This never ran at all.** The project was planned around a model reading the rules, and `core/extract/model.py` has that path (`--extractor claude`). It has never been called with a key, and there is no result from it here.
 

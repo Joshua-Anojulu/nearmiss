@@ -78,6 +78,21 @@ def test_moving_the_day_moves_the_counts(visit, built):
     assert page.evaluate("location.hash") == "#dana/2026-11-21"
 
 
+def test_the_days_pass_and_can_be_stopped(visit):
+    page = visit("#dana")
+    play = page.locator("#play")
+    play.click()
+    page.wait_for_function("document.getElementById('day').value >= 3")
+    assert play.inner_text() == "Stop here"
+    play.click()
+    stopped = page.locator("#day").input_value()
+    page.wait_for_timeout(400)
+    assert page.locator("#day").input_value() == stopped
+    assert play.inner_text() == "Back to 7 Nov"
+    play.click()
+    assert page.locator("#day").input_value() == "0"
+
+
 def test_changing_the_patient_matches_again(visit, built):
     page = visit("#marcus")
     page.locator("[data-key=platelets]").fill("100")
