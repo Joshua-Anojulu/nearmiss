@@ -21,7 +21,17 @@
   const sayFull = (day, how) => say(day, how) + (yearOf(day) === yearOf(state.base) ? "" : " " + yearOf(day));
   const OPS = {">=": "at least", ">": "more than", "<=": "at most", "<": "less than", "==": "exactly", "!=": "not",
     present: "has", absent: "does not have", in: "one of", "not in": "none of"};
-  const tidy = x => typeof x === "number" ? String(Math.round(x * 100) / 100) : Array.isArray(x) ? x.join(", ") : x;
+  const tidy = x => typeof x === "number" ? String(Math.round(x * 100) / 100)
+    : Array.isArray(x) ? x.map(w => /^[iv]+[abc]?$/.test(w) ? w.toUpperCase() : w).join(", ") : x;      // "stage iiia"
+  /* The registry has "x 10\\^9/L", "*109 / L" and a dozen more for the same unit. */
+  function unitWords(unit) {
+    const bare = unit.replace(/[\\^\s]/g, "").replace(/^[x×*]/i, "");
+    if (/^10[9⁹](cells)?\/L$/i.test(bare)) return "× 10⁹/L";
+    if (/^10[3³]\/([uµμ]L|mcL|mm3)$/i.test(bare)) return "× 10³/µL";
+    if (/^(cells?|platelets)?(\/|per)?(mm[3³]|[uµμ]L|mcL|microl(iter|itre)?s?|cubicmillimeters?)$/i.test(bare)) return "per µL";
+    return /^uln$/i.test(bare) ? "times the upper limit of normal" : unit.trim();
+  }
+  const amount = (value, unit) => `${tidy(value)}${unit ? " " + unitWords(unit) : ""}`;
 
   /* ---- state ---- */
   const state = {patient: null, base: 0, day: 0, changes: {}};
@@ -63,14 +73,14 @@
       : `${cap(rule.section)} criteria, line ${rule.line}`;
     return `<blockquote class="said"><span class="where">${where}</span>${esc(q.text.slice(0, q.from))}<mark class="${pen}">${esc(q.text.slice(q.from, q.to))}</mark>${esc(q.text.slice(q.to))}</blockquote>`;
   }
-  const needs = r => ["present", "absent"].includes(r.op) ? "" : `${OPS[r.op]} ${tidy(r.asked)}${r.askedUnit ? " " + r.askedUnit : ""}`;
+  const needs = r => ["present", "absent"].includes(r.op) ? "" : `${OPS[r.op]} ${amount(r.asked, r.askedUnit)}`;
   function ruleWords(r) {
     const verb = r.section === "exclusion" ? "excludes" : "requires";
     if (r.said === "present" || r.said === "absent") return `${verb}: ${r.said === "absent" ? "no " : ""}${r.label}`;
-    return `${verb}: ${r.label} ${OPS[r.said]} ${tidy(r.value)}${r.unit ? " " + r.unit : ""}`;
+    return `${verb}: ${r.label} ${OPS[r.said]} ${amount(r.value, r.unit)}`;
   }
   const head = t => `<h4><a href="https://clinicaltrials.gov/study/${t.nct}" target="_blank" rel="noopener">${esc(t.title)}</a></h4><p class="meta">${
-    esc([t.nct, t.phase.toLowerCase().replace(/early_phase1/, "early phase 1").replace(/phase(\d)/g, "phase $1"), t.sponsor].filter(Boolean).join(", "))}</p>`;
+    esc([t.nct, t.phase.toLowerCase().replace("_", " ").replace(/phase(\d), phase(\d)/, "phase $1 and $2").replace(/phase(\d)/, "phase $1"), t.sponsor].filter(Boolean).join(", "))}</p>`;
 
   /* "24 Oct, last dose of carboplatin, plus 28 days (the rule says 4 weeks): clears Sat 21 Nov" */
   function sum(rule, o, p) {
@@ -100,14 +110,15 @@
     .filter(Boolean).sort((a, b) => (b[1].opens || 0) - (a[1].opens || 0)).map(([r, o]) => make(r, o)).join("");
   const waits = (v, p) => each(v, "timed", (r, o) => `${said(v.trial, r, "m-wait")}<p class="sum">${sum(r, o, p)}</p>`);
 
-  function checks(v) {
+  function checks(v, other = "other ") {
+    if (!v.trial.rules.length) return `<p class="sum">No rule could be read from its text, so nothing was checked.</p>`;
     const met = [], open = [];
     v.trial.rules.forEach((r, i) => {
       const o = v.outcomes[i];
-      if (o.result === "pass") met.push(`<li>${esc(ruleWords(r))}</li>`);
+      if (o.result === "pass") met.push(`<li>${esc(ruleWords(r))}${o.instead ? ", or the other limit in that sentence, which is met" : ""}</li>`);
       if (o.result === "unknown") open.push(`<li class="u"><span class="m-doubt">${esc(ruleWords(r))}</span>: ${esc(o.why)}</li>`);
     });
-    return `<details><summary>${plural(met.length, "other rule")} met, ${open.length ? open.length + " not checked" : "none left unchecked"}</summary><ul class="checks">${open.concat(met).join("")}</ul></details>`;
+    return `<details><summary>${plural(met.length, other + "rule")} met, ${open.length ? open.length + " not checked" : "none left unchecked"}</summary><ul class="checks">${open.concat(met).join("")}</ul></details>`;
   }
   const byTrust = (a, b) => a.unchecked - b.unchecked || b.met - a.met || (a.trial.nct < b.trial.nct ? 1 : -1);
 
@@ -144,10 +155,11 @@
   function drawChart(p) {
     const host = $("plot"), rows = datesOf(now);
     chart = null;
-    $("play").hidden = !rows.length;
+    $("play").hidden = $("chart-hint").hidden = !rows.length;
     if (!rows.length) {
+      $("chart-title").textContent = "No waiting period left to show";
       host.style.height = "";
-      host.innerHTML = `<p class="nothing">No trial is waiting on a date for ${esc(name())} within a year. Below is what does stand in the way.</p>`;
+      host.innerHTML = `<p class="nothing">What does stand in ${esc(name())}'s way is listed below.</p>`;
       return;
     }
     const events = [];
@@ -234,6 +246,7 @@
   /* When the day has come to rest, the lists and the address follow. */
   function settle() {
     drawLists();
+    $("spoken").textContent = $("chart-title").textContent;
     history.replaceState(null, "", `#${state.patient.id}${state.day === state.base ? "" : "/" + N.iso(state.day)}`);
   }
 
@@ -264,8 +277,8 @@
     $("stand-title").textContent = `Where all ${num(trials.length)} trials stand for ${name()} on ${say(state.day, "long")}`;
     $("bar").innerHTML = GROUPS.map(([key, colour]) => `<span class="${colour}" style="flex:${t[key]} 0 0"></span>`).join("");
     $("groups").innerHTML = GROUPS.map(([key, colour, target, label, words]) => {
-      const by = t[key] - was[key];
-      return `<li><a href="#${target}" data-go="${target}"><i class="${colour}"></i><b class="n">${num(t[key])}</b><span>${label}</span></a>${moved && by ? `<span class="delta">${by > 0 ? "+" : "−"}${num(Math.abs(by))}</span>` : ""}<p>${words}</p></li>`;
+      const by = t[key] - was[key], far = key === "dated" ? then.filter(v => v.opens > state.base + YEAR).length : 0;
+      return `<li><a href="#${target}" data-go="${target}"><i class="${colour}"></i><b class="n">${num(t[key])}</b><span>${label}</span></a>${moved && by ? `<span class="delta">${by > 0 ? "+" : "−"}${num(Math.abs(by))}</span>` : ""}<p>${words}${far ? ` ${far === 1 ? "One opens" : `${num(far)} open`} more than a year from now.` : ""}</p></li>`;
     }).join("");
   }
   $("groups").addEventListener("click", e => {
@@ -317,19 +330,19 @@
         more(`Show ${far.length === 1 ? "it" : "all " + far.length}`, () => far.map(trial).join(""))}</div></div>` : ""}` : "";
 
     const pick = status => then.filter(v => v.status === status);
-    const values = pick("hinges").sort((a, b) => a.gap - b.gap || (a.trial.nct < b.trial.nct ? -1 : 1));
+    const long = v => v.outcomes.some(o => o.opens > state.base + YEAR) ? 1 : 0;
+    const values = pick("hinges").sort((a, b) => long(a) - long(b) || a.gap - b.gap || (a.trial.nct < b.trial.nct ? 1 : -1));
     const value = v => `${head(v.trial)}${each(v, "mutable", (r, o) => `${said(v.trial, r, "m-value")}<p class="sum">${gap(r, o)}</p>`)}${waits(v, p)}${checks(v)}`;
     $("values").innerHTML = `<h2 id="h-values">If a test result changes</h2>
-      <p class="intro">Nothing but a test result or a performance score was found in the way of these on ${today}. Closest first: each gap is measured against how much that value usually varies.</p>${
+      <p class="intro">On ${today} a test result or a performance score stands in the way of these, and for some a waiting period too. Closest first: each gap is measured against how much that value usually varies.</p>${
       values.length ? listOf(values.slice(0, FIRST_FEW).map(value)) + (values.length > FIRST_FEW ? more(`Show the other ${num(values.length - FIRST_FEW)}`, () => listOf(values.slice(FIRST_FEW).map(value))) : "") : `<p class="intro">None on that day.</p>`}`;
 
-    const open = pick("open").sort((a, b) => b.met - a.met || a.unchecked - b.unchecked), A = D.audit.first, B = D.audit.second;
-    const checkedOpen = [A, B].reduce((s, a) => s + a.open + a.open_unsettled + a.not_open, 0);
+    const open = pick("open").sort((a, b) => b.met - a.met || a.unchecked - b.unchecked), judged = audited();
     $("open").innerHTML = `<h2 id="h-open">Open on ${today}</h2>
-      <p class="intro">No rule that could be checked shuts ${who} out of these. That is not a promise. Of ${checkedOpen} such trials in a blind check, ${A.open + B.open} were open, ${A.open_unsettled + B.open_unsettled} turned on something the record does not say, such as an antigen on the tumour, and ${A.not_open + B.not_open} were not open.</p>${
-      open.length ? more(`Show all ${num(open.length)}, those with the most rules met first`, () => listOf(open.map(v => head(v.trial) + checks(v)))) : `<p class="intro">None on that day.</p>`}`;
+      <p class="intro">No rule that could be checked shuts ${who} out of these. That is not a promise. Of ${judged.open + judged.open_unsettled + judged.not_open} such trials in blind checks, ${judged.open} were open, ${judged.open_unsettled} turned on something the record does not say, such as an antigen on the tumour, and ${judged.not_open} were not open.</p>${
+      open.length ? more(`Show all ${num(open.length)}, those with the most rules met first`, () => listOf(open.map(v => head(v.trial) + checks(v, "")))) : `<p class="intro">None on that day.</p>`}`;
 
-    const out = pick("ruled out"), firstRule = v => v.trial.rules[v.outcomes.findIndex(o => o.kind === "fixed" && o.result === "fail")];
+    const out = pick("ruled out").sort((a, b) => a.trial.nct < b.trial.nct ? 1 : -1), firstRule = v => v.trial.rules[v.outcomes.findIndex(o => o.kind === "fixed" && o.result === "fail")];
     const reasons = new Map();
     for (const v of out) { const l = firstRule(v).label; reasons.set(l, (reasons.get(l) || 0) + 1); }
     $("out").innerHTML = `<h2 id="h-out">Ruled out</h2>
@@ -341,8 +354,16 @@
       })))}`;
   }
 
+  /* The blind checks added up, all of them or only the named ones. */
+  function audited(...names) {
+    const rounds = names.length ? names.map(n => D.audit[n]) : Object.values(D.audit), sum = {};
+    for (const round of rounds) for (const [key, n] of Object.entries(round)) sum[key] = (sum[key] || 0) + n;
+    return sum;
+  }
+
   function drawMethod() {
-    const r = D.read, B = D.audit.second, A = D.audit.first;
+    const r = D.read, all = audited(), rounds = [D.audit.first, D.audit.second, D.audit.third];
+    const row = (label, right, of) => `<tr><th>${label}</th>${rounds.map(a => `<td>${a[of] ? `${a[right]} of ${a[of]}` : "not judged"}</td>`).join("")}</tr>`;
     const example = e => {
       const at = e.text.indexOf(e.raw);
       return `<blockquote class="said"><span class="where">${esc(e.nct)}</span>${esc(e.text.slice(0, at))}<span class="m-doubt">${esc(e.raw)}</span>${esc(e.text.slice(at + e.raw.length))}</blockquote><p class="sum">Read as "${esc(e.record)}". Refused: ${esc(e.reason)}.</p>`;
@@ -351,14 +372,16 @@
       <p>Every sentence in the entry rules of ${num(trials.length)} lung cancer trials was read into small rules: what is measured, the comparison, the number, and the words it came from. That gave ${num(r.criteria)} rules, with ${num(r.title)} more from the trials' titles and ${num(r.form)} age and sex limits from the registry's form. No model does the reading, only written patterns.</p>
       <p>A second reader, written separately, checks each rule against its own sentence. It refused ${num(r.refused)}. A refused rule is never used for or against anyone, it is listed as not checked. The most common reasons:</p>
       <ul class="reasons">${r.refused_kinds.slice(0, 5).map(([k, n]) => `<li>${esc(k)}: ${num(n)}</li>`).join("")}</ul>
-      ${more(`${cap(plural(r.refused_examples.length, "example"))} of a refused rule`, () => listOf(r.refused_examples.map(example)))}
+      <details class="more"><summary>${plural(r.refused_examples.length, "example")} of a refused rule</summary>${listOf(r.refused_examples.map(example))}</details>
       <p>What is left is held against the patient. A rule that fails is sorted by what would have to happen for it to stop failing. If time is enough, it gets a date. A test result might change, but nobody knows when. A mutation or a treatment already given stays.</p>
       <h3>Checked against the trials' own text</h3>
-      <p>An AI agent read ${A.dated + A.ruled_out + A.open + A.open_unsettled + A.not_open + B.dated + B.ruled_out + B.open + B.open_unsettled + B.not_open} pairs of a patient and a trial and wrote down its answer without seeing this page's. The first round led to fixes, the second judged the page as it is now. No clinician has checked any of it.</p>
-      <table><thead><tr><th></th><th>First round, before the fixes</th><th>Second round, this version</th></tr></thead><tbody>
-        <tr><th>The date was right</th><td>${A.dates_right} of ${A.dated}</td><td>${B.dates_right} of ${B.dated}</td></tr>
-        <tr><th>Another rule, missed here, shuts the patient out anyway</th><td>${A.shut_out_anyway} of ${A.dated}</td><td>${B.shut_out_anyway} of ${B.dated}</td></tr>
-        <tr><th>Ruled out, and rightly</th><td>${A.ruled_out_holds} of ${A.ruled_out}</td><td>${B.ruled_out_holds} of ${B.ruled_out}</td></tr></tbody></table>
+      <p>An AI agent read ${all.dated + all.ruled_out + all.limits + all.open + all.open_unsettled + all.not_open} pairs of a patient and a trial and wrote down its answer without seeing this page's. The first two rounds led to fixes, the third judged the page as it is now. No clinician has checked any of it.</p>
+      <table><thead><tr><th></th><th>First round, before its fixes</th><th>Second round, before its fixes</th><th>Third round, this version</th></tr></thead><tbody>
+        ${row("The date was right", "dates_right", "dated")}
+        ${row("With a date, but shut out by another rule this page missed", "shut_out_anyway", "dated")}
+        ${row("The test result named does stand in the way", "limit_holds", "limits")}
+        ${row("With a test result, but shut out by another rule this page missed", "limit_but_shut_out_anyway", "limits")}
+        ${row("Ruled out, and rightly", "ruled_out_holds", "ruled_out")}</tbody></table>
       <p>Every verdict, the code and the tests are in <a href="https://github.com/Joshua-Anojulu/nearmiss">the repository</a>.</p>`;
   }
 
@@ -366,15 +389,15 @@
   function drawLead() {
     const groups = datesOf(now), n = groups.reduce((s, g) => s + g.trials.length, 0), p = state.patient, who = esc(name());
     $("headline").innerHTML = n ? `<span>${n === 1 ? "One trial turns" : `${num(n)} trials turn`} ${who} away today.</span> <span>The only reason found: it is too soon.</span>`
-      : `No trial turns ${who} away today only because it is too soon.`;
+      : `Waiting alone opens no trial to ${who} within a year.`;
     const [first] = groups, most = [...groups].sort((a, b) => b.trials.length - a.trials.length)[0];
     const wait = first && first.date - state.base;
     $("first").textContent = !first ? "" : `${n === 1 ? "It" : "The first"} opens ${wait === 1 ? "tomorrow, " : "on "}${say(first.date, "long")}${wait === 1 ? "" : `, in ${plural(wait, "day")}`}.${
       most !== first && most.trials.length >= 5 ? ` ${most.trials.length} open together on ${say(most.date, "long")}.` : ""}`;
     const touched = Object.keys(state.changes).length;
-    $("who").innerHTML = `${touched ? `You have changed ${who}'s record.` : esc(p.plain)} ${cap(she()[0])} is invented. <details><summary>${cap(she()[1])} record${touched ? " before that" : ""}</summary><span class="record">${esc(p.summary)}</span></details>`;
-    const B = D.audit.second;
-    $("trust").innerHTML = `<strong>How far to trust a date:</strong> in a blind check of ${B.dated}, ${B.dates_right} were right, and in ${B.shut_out_anyway} the trial had another rule against the patient that this page had missed. No clinician has reviewed it, and it is not medical advice.`;
+    $("who").innerHTML = `${touched ? `You have changed ${who}'s record.` : esc(p.plain)} ${cap(she()[0])} is invented, and today is ${say(state.base, "bare")} ${yearOf(state.base)} here. <details><summary>${cap(she()[1])} record${touched ? " before that" : ""}</summary><span class="record">${esc(p.summary)}</span></details>`;
+    const B = audited("second", "third");
+    $("trust").innerHTML = `<strong>How far to trust a date:</strong> in two blind checks ${B.dates_right} of ${B.dated} were right, and in ${B.shut_out_anyway} the trial had another rule against the patient that this page had missed. No clinician has reviewed it, and it is not medical advice.`;
   }
   function recompute(day) {
     const p = changed();
