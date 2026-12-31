@@ -17,7 +17,7 @@ from pathlib import Path
 
 from core.criteria import split
 from core.match import course_applies, describe
-from core.pipeline import extract_and_verify, load_profile, load_studies, profiles, run
+from core.pipeline import extract_and_verify, load_profile, load_studies, profiles, read_from_criteria, run
 
 ROOT = Path(__file__).resolve().parent
 HORIZON_DAYS = 365
@@ -188,8 +188,9 @@ def build() -> dict:
             "ruled_out_reasons": reasons.most_common(),
         })
 
-    criteria_total = sum(len(rs) for rs in extracted.values())
-    unverified = [r for rs in extracted.values() for r in rs if not r.verified]
+    from_text = read_from_criteria(extracted)
+    criteria_total = len(from_text)
+    unverified = [r for r in from_text if not r.verified]
     trials = {}
     for nct in sorted(used):
         study = by_id[nct]

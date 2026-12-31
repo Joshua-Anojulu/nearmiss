@@ -66,7 +66,7 @@ _IMPLICIT_ONE = re.compile(r"\bprior(?:\s*/\s*concomitant)?\s+(?:systemic\s+)?(?
                            r"chemotherapy)\s+for\s+(?:the\s+)?(?:stage\s+IV|metastatic|advanced|recurrent)"
                            r"|\b(?:has|have)\s+(?:undergone|received)\s+any\s+(?:prior\s+)?(?:systemic\s+)?anti-?(?:cancer|tumou?r)\s+"
                            r"(?:treatment|therapy)\s+for\s+(?:the\s+)?(?:NSCLC|lung\s+cancer|stage\s+IV|metastatic|advanced|recurrent)", re.I)
-_IMPLICIT_ZERO = re.compile(r"na[iï]ve|no\s+(?:prior|previous)|not\s+(?:have\s+)?(?:previously\s+)?received|"
+_IMPLICIT_ZERO = re.compile(r"na[iï]ve|newly[- ]diagnosed|no\s+(?:prior|previous)|not\s+(?:have\s+)?(?:previously\s+)?received|"
                             r"untreated|previously\s+untreated|no\s+previous\s+line", re.I)
 # "Patients with ROS1 fusions are eligible provided they progressed on a TKI"
 # allows a fusion; it does not require one. Recording it as a requirement would
@@ -82,7 +82,7 @@ _OTHER_TREATMENT = re.compile(
     r"|replacement\s+therapy|blood\s+pressure|hypertensi|imAE|immune[- ](?:mediated|related)\s+(?:adverse|toxicit|event)"
     r"|CYP\w*|P-?gp|proton\s+pump|\binducers?\b|concomitant"
     r"|anti-?retroviral|(?-i:\bART\b)|HAART|anti-?viral|antiplatelet|clopidogrel|anti-?infective|nitroglycerin"
-    r"|appetite", re.I)
+    r"|appetite|alcohol|addict|drug\s+abuse|\bsubstrates?\b|conazole", re.I)
 # "Subjects must not be more than 24 weeks from standard of care treatment",
 # filed under exclusion, requires recent treatment; read with the exclusion
 # heading's usual negation it became a 24-week wait.
@@ -99,6 +99,7 @@ _PART_LABEL = re.compile(
     r"groups?|modules?)\s+[\w.-]{1,6}(?:\s*(?:and|,|&)\s*[\w.-]{1,6})*|phase\s+(?:1|2|I|II)[ab]?)\b[^:]{0,60}:"
     r"|\b(?:for|in)\s+(?:patients\s+in\s+|participants\s+in\s+)?(?:cohorts?|parts?|arms?)\s+[\w.-]{1,6}\s+only\b"
     r"|\b(?:cohorts?|parts?|arms?)\s+[\w.-]{1,6}\s+only\s*:"
+    r"|^\W*(?:cohorts?|parts?|arms?|phase)\s+[\w.-]{1,6}\s+only\s*\)"
     r"|^\W*(?:(?:cohorts?|parts?|arms?|groups?|modules?)\s+[\w.-]{1,6}(?:\s*(?:,|and|&)\s*(?:(?:cohorts?|parts?|arms?|groups?"
     r"|modules?)\s+)?[\w.-]{1,6})*)\s+(?:patients|participants|subjects)\b"
     r"|^\W*(?:in|for)\s+(?:cohorts?|parts?|arms?|groups?|modules?)\s+[\w.-]{1,6}\b[^:,]{0,30},", re.I)
@@ -120,7 +121,13 @@ _BRAIN_CONDITION = re.compile(
     r"(?:brain|CNS|intracranial)\s+metasta\w*[^.;]{0,120}?(?:eligible|allowed|permitted|may\s+(?:participate|be\s+"
     r"enrolled|be\s+included)|provided|stable|stability)"
     r"|(?:eligible|may\s+(?:participate|be\s+enrolled|be\s+included))[^.;]{0,120}?(?:brain|CNS|intracranial)\s+metasta"
-    r"|(?:brain|CNS)\s+metasta\w*\s+(?:subjects|patients|participants)", re.I)
+    r"|(?:brain|CNS)\s+metasta\w*\s+(?:subjects|patients|participants)"
+    r"|(?:cerebral|meningeal|leptomeningeal)\s+metasta\w*.{0,160}?\b(?:eligible|allowed|permitted|stable|asymptomatic)\b", re.I)
+# "Major surgery of the GI tract in the past five years": the profile says when
+# the last operation was, not what was operated on.
+_ONE_ORGAN = re.compile(r"\b(?:GI\s+tract|gastro-?intestinal|gastric|bowel|abdominal|intestinal|cardiac|heart|coronary|"
+                        r"intracranial|brain|cranial|spinal|hepatic|liver|bariatric|orthop\w+)\b[^.;]{0,25}?\b(?:surger|operation|resection|procedure)"
+                        r"|\b(?:surger\w*|operation|resection)\s+(?:of|on|to|involving)\s+the\s+(?:GI|gastro|bowel|abdom|heart|brain|spine|liver)", re.I)
 _CANCER_TREATMENT = re.compile(
     r"chemo|cytotoxic|anti-?cancer|anticancer|anti-?tumou?r|antitumou?r|anti-?neoplastic|immunotherap"
     r"|\bTKI|tyrosine|antibod|\bADC|PD-?L?1|checkpoint|platinum|targeted", re.I)
@@ -226,6 +233,7 @@ def _stage_named(value: str, raw: str) -> bool:
             r"(?:distant|systemic|extra-?thoracic)\s+metasta|\bM[01]\b", raw, re.I):
         return True
     text = "".join(_GLYPHS.get(ch, ch) for ch in raw)
+    text = re.sub(r"\b(IV|I{1,3})([abc])\b", lambda m: m.group(1) + m.group(2).upper(), text)      # "Stage II-IIIb"
     text = re.sub(r"\b(IV|I{1,3})([ABC])/([ABC])\b", r"\1\2/\1\3", text)        # "IIIB/C"
     text = re.sub(r"\b(stages?\s+)([1-4])([ABC])?\b",
                   lambda m: m.group(1) + ("I", "II", "III", "IV")[int(m.group(2)) - 1] + (m.group(3) or ""),
@@ -302,6 +310,57 @@ def _recency_doubts(raw: str, line_text: str) -> list[str]:
     if _RECENCY_FUTURE.search(raw):
         return ["the time limit is on treatment given in the study, not on past treatment"]
     return []
+
+
+_MUTATION = {"ras_mutation", "driver_mutation"}
+_ONE_GROUP = re.compile(r"\b(?:patients|participants|subjects|people)\s+(?:with(?:out)?|who|whose|harbou?ring)\b[^.;]{0,200}?"
+                        r"\b(?:must|should|need\s+to|are\s+(?:eligible|required|allowed|permitted)|may|have\s+(?:received|progressed|failed))\b", re.I)
+
+
+def _mutation_doubts(record: Criterion, raw: str, line_text: str) -> list[str]:
+    """Sentences that name a mutation without asking anyone to have it or not."""
+    if re.search(r"\bdefined\s+as\b", raw, re.I):
+        return ["the sentence defines a term"]
+    if record.polarity == "exclusion" and re.search(r"\b(?:unless|except(?:ions?)?)\b", line_text, re.I):
+        return ["the exclusion has an exception; the schema cannot hold one"]
+    if _ONE_GROUP.search(raw):
+        return ["the rule is for patients with or without such a mutation, not a demand to have one"]
+    if re.search(r"\bor\b[^.;]{0,30}\b(?:targeted\s+(?:drug\s+)?therapy|progress\w*|failed|failure)\b", raw, re.I):
+        return ["treatment for the mutation is offered as an alternative; the schema has no OR"]
+    return []
+
+
+# Written apart from the title reader: words that say the trial is, or is not,
+# for people who have had no treatment, or whose cancer has not spread.
+_TITLE_SAYS = {
+    "prior_lines": (r"first[- ]?line|\b1L\b|na[iï]ve|untreated",
+                    r"\b(?:after|since|following|failure|failed|progress\w*|second|maintenance|re-?challenge|response\s+to|relapsed|"
+                    r"refractory|resistan(?:t|ce)|(?<!un)(?<!na[iï]ve )treated)\b"),
+    "stage": (r"resect|early|adjuvant|operati|lobectomy|segmentectomy|surgery|surgical|\bVATS\b|stage\s+(?:I|1|2|3)|locally[- ]advanced|operable",
+              r"\b(?:metasta\w*|stage\s+IV|unresectable|inoperable|recurren\w*|oligomet\w*|solid\s+tumou?rs?)\b"),
+}
+
+
+def verify_title(record: Criterion, title: str) -> tuple[bool, list[str]]:
+    """The second reading of what the title was taken to say."""
+    reasons = [f"not a valid record: {p}" for p in validate(record.as_dict())]
+    if record.raw != title:
+        reasons.append("the quoted text is not the title")
+    if record.variable in _TITLE_SAYS:
+        needed, spoiled = _TITLE_SAYS[record.variable]
+        if not re.search(needed, title, re.I):
+            reasons.append(f"nothing in the title says anything about {record.variable.replace('_', ' ')}")
+        if re.search(spoiled, title, re.I):
+            reasons.append("other words in the title speak against it")
+    elif record.operator == "present":
+        cues = _cue_positions(record.variable, title)
+        if not cues:
+            reasons.append(f"nothing in the title names {record.variable.replace('_', ' ')}")
+        elif re.search(r"\b(?:negative|without|wild|lacking)\b", title[max(0, cues[0] - 20):cues[0] + 30], re.I):
+            reasons.append("the title negates it")
+    else:
+        reasons.append("the title is not read for this")
+    return not reasons, reasons
 
 
 def _elapsed_operator(op: str, raw: str, position: int, polarity: str) -> str:
@@ -418,6 +477,18 @@ def verify(record: Criterion, line_text: str, section: str, context: str = "") -
         reasons.append(f"nothing in the sentence names {record.variable.replace('_', ' ')}")
     cues = [c for c in cues if c >= 0]
 
+    if record.variable == "age_years" and re.search(r"\bmay\s+(?:also\s+)?be\s+(?:allowed|enrolled|included|eligible|considered)\b", raw, re.I):
+        reasons.append("the sentence permits an age rather than requiring one")
+    if record.variable in _MUTATION:
+        reasons += _mutation_doubts(record, raw, line_text)
+    if record.variable == "lung_surgery_planned" and re.search(r"\bnot\b|unsuitable|ineligible|inoperable|unresectable|"
+                                                               r"metasta|stage\s+IV|\badvanced\b", raw, re.I):
+        reasons.append("the sentence is about patients who will not have the operation")
+    if record.variable == "age_years" and re.search(r"post-?\s?menopaus|amenorr|\bmenstru|child-?\s?bearing", raw, re.I):
+        reasons.append("the age defines menopause here, not who can join")
+
+    if record.variable == "washout_surgery_days" and _ONE_ORGAN.search(raw):
+        reasons.append("the rule is about an operation on one organ, and the profile does not say what was operated on")
     if record.variable == "washout_systemic_days" and _OTHER_TREATMENT.search(raw) \
             and not _CANCER_TREATMENT.search(raw):
         reasons.append("the treatment in this sentence is for another condition, not the cancer")
@@ -571,6 +642,19 @@ def verify_all(records: list[Criterion], lines_by_number: dict | None = None,
     return records
 
 
+_HAS_DRIVER = re.compile(r"\b(?:with|whose|harbou?ring|have|has)\s+(?:an?\s+|known\s+|other\s+|documented\s+)*(?:actionable|targetable|AGAs?\b|driver|oncogenic"
+                         r"|EGFR|ALK|ROS-?1)", re.I)
+
+
 def verify_trial(nct: str, criteria_text: str, records: list[Criterion]) -> list[Criterion]:
     lines = {l.number: l for l in split(nct, criteria_text)}
-    return verify_all(records, lines)
+    verify_all(records, lines)
+    # "NSCLC without AGAs" in one line and "NSCLC with AGAs who have received
+    # targeted therapy" in the next: the trial takes both.
+    welcome = [l.number for l in lines.values() if l.section == "inclusion" and _HAS_DRIVER.search(l.text)]
+    for record in records:
+        if record.variable == "driver_mutation" and record.operator == "absent" and record.verified \
+                and any(number != record.line for number in welcome):
+            record.verified = False
+            record.verify_reasons = ["another line takes patients who have such a mutation"]
+    return records

@@ -135,7 +135,16 @@ _AGE_MIN = [
 _AGE_MAX = re.compile(r"\bage[ds]?\b[^.;]{0,30}?(?:≤|<=|=<|no\s+more\s+than|not\s+older\s+than|under|younger\s+than|<)\s*(\d{2,3})", re.I)
 
 
+# "Women ≥50 years of age would be considered post-menopausal if ..." defines a
+# word. Under an exclusion heading it had shut out everyone over 50.
+_MENOPAUSE = re.compile(r"menopaus|amenorr|\bmenses\b|menstru|child-?\s?bearing|reproductive\s+potential|\bHRT\b", re.I)
+
+
 def age_records(line: Line) -> list[Criterion]:
+    return [r for r in _ages(line) if not _MENOPAUSE.search(r.raw)]
+
+
+def _ages(line: Line) -> list[Criterion]:
     text = line.text
     if not re.search(r"\bage[ds]?\b|years?[\s-]+(?:old|of\s+age)|\byrs\b|older|younger", text, re.I):
         return []

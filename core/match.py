@@ -25,7 +25,7 @@ from __future__ import annotations
 import csv
 import re
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -42,6 +42,8 @@ EVENT_FOR = {
     "days_since_cardiac_event": "last_cardiac_event",
     "days_since_other_malignancy": "other_malignancy",
 }
+
+TIME_MOVES = {*EVENT_FOR, "age_years"}        # rules whose answer depends on the day
 
 _SIGMA_PATH = Path(__file__).resolve().parent.parent / "data" / "sigma.csv"
 
@@ -89,6 +91,7 @@ class Outcome:
     resolves_on: date | None = None
     distance: float | None = None
     why_unknown: str = ""
+    note: str = ""                 # why a rule that holds today still shuts the patient out
 
     def as_dict(self) -> dict:
         return {"criterion": self.criterion.as_dict(), "result": self.result,
@@ -321,7 +324,7 @@ def evaluate(record: Criterion, profile: dict, as_of: date) -> Outcome:
         return Outcome(record, "unknown", why_unknown="did not pass verification: "
                        + "; ".join(record.verify_reasons))
     op, value = record.inclusion_form()
-    facts = profile.get("facts", {})
+    facts = {"sex": profile.get("sex"), **profile.get("facts", {})}
     events = profile.get("events", {})
     variable = record.variable
 
@@ -458,10 +461,23 @@ def _half_life_outcome(record: Criterion, events: dict, op: str, threshold: floa
 def match_trial(nct: str, title: str, records: list[Criterion], profile: dict,
                 as_of: date | None = None) -> Verdict:
     as_of = as_of or _date(profile.get("as_of")) or date.today()
-    verdict = Verdict(nct, title)
-    for record in records:
-        verdict.outcomes.append(evaluate(record, profile, as_of))
+    verdict = Verdict(nct, title, [evaluate(record, profile, as_of) for record in records])
+    if verdict.status == "eligible_on":
+        _shut_what_closes_first(verdict, profile)
     return verdict
+
+
+def _shut_what_closes_first(verdict: Verdict, profile: dict) -> None:
+    """A trial opens when its last waiting period clears, unless something that
+    holds today has run out by then: a maximum age, or "within 12 weeks of the
+    last dose". Then the two never overlap, and there is no date to give."""
+    opens = verdict.eligible_on
+    for i, outcome in enumerate(verdict.outcomes):
+        if outcome.result == "pass" and outcome.criterion.variable in TIME_MOVES:
+            then = evaluate(outcome.criterion, profile, opens)
+            if then.result == "fail":
+                verdict.outcomes[i] = replace(then, kind="fixed", resolves_on=None,
+                                              note=f"holds today, but no longer on {opens.isoformat()}, when the rest clears")
 
 
 def match_all(trials: list[dict], extracted: dict[str, list[Criterion]], profile: dict,

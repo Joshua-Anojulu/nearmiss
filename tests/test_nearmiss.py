@@ -11,12 +11,12 @@ import pytest
 
 from core.calendar import build_calendar
 from core.criteria import Line, split
-from core.extract import (stage_values, extract_line, parse_model_output,
-                          response_text)
+from core.extract import extract_line, parse_model_output, response_text, stage_values, title_records
 from core.match import evaluate, match_trial
+from core.registry import form_records
 from core.schema import Criterion, validate
 from core.units import normalise
-from core.verify import verify
+from core.verify import verify, verify_title, verify_trial
 
 
 def records(text: str, section: str = "inclusion") -> list[Criterion]:
@@ -1078,3 +1078,181 @@ def test_stage_words_qualify_a_stage_or_stand_alone(text, values):
     patient with unresectable stage IV disease through. Without a stage
     number, the words are the requirement."""
     assert one(text, "stage").value == values
+
+
+# --- found while checking the registry's own fields, December 2026 ------------
+
+@pytest.mark.parametrize("text", [
+    "Women ≥50 years of age would be considered postmenopausal if they have been amenorrheic for 12 months or more "
+    "following cessation of all exogenous hormonal treatments",
+    "Not of childbearing potential: premenarchal; postmenopausal (>45 years of age with amenorrhea for at least 12 "
+    "months)",
+])
+def test_an_age_that_defines_menopause_is_not_an_age_limit(text):
+    """NCT04933903 repeats this note under its exclusion heading, which shut out
+    everyone over 50."""
+    assert not [r for r in records(text, "exclusion") if r.variable == "age_years"]
+    record = Criterion("exclusion", "age_years", ">=", 50, "years", "Women ≥50 years of age would be considered postmenopausal")
+    ok, reasons = verify(record, "Women ≥50 years of age would be considered postmenopausal", "exclusion")
+    assert not ok and "menopause" in reasons[0]
+
+
+def test_an_age_limit_beside_a_pregnancy_rule_is_kept():
+    record = one("Male or non-pregnant, non-breastfeeding female, age 18 years or older at the date of consent.", "age_years")
+    assert (record.operator, record.value) == (">=", 18)
+
+
+# --- the registry's own fields --------------------------------------------------
+
+def _form(**fields) -> dict:
+    return {"min_age": "", "max_age": "", "sex": "ALL", **fields}
+
+
+def test_the_registry_form_sets_an_age_limit():
+    """30 trials were open to a 76-year-old whose form says she is too old."""
+    limit, = form_records(_form(max_age="75 Years"), [])
+    assert (limit.operator, limit.value, limit.source, limit.verified) == ("<=", 75, "registry", True)
+    outcome = evaluate(limit, {"dob": "1950-05-21"}, AS_OF)
+    assert (outcome.result, outcome.kind) == ("fail", "fixed")
+
+
+def test_a_limit_in_the_trials_own_sentence_wins_over_the_form():
+    """NCT06037733: the text allows up to 80, the form says 75."""
+    stated = verified("inclusion", "age_years", "<=", 80, "years", "aged 18 to 80")
+    assert [r.raw for r in form_records(_form(min_age="18 Years", max_age="75 Years"), [stated])] == ["Minimum age: 18 Years"]
+
+
+def test_a_trial_for_one_sex():
+    record, = form_records(_form(sex="MALE"), [])
+    assert evaluate(record, {"sex": "female"}, AS_OF).result == "fail"
+    assert evaluate(record, {"sex": "male"}, AS_OF).result == "pass"
+
+
+def test_limits_in_months_and_empty_fields_say_nothing():
+    assert form_records(_form(min_age="18 Minutes", max_age="6 Months"), []) == []
+
+
+# --- who a trial is for: mutations, an operation, the title ----------------------
+
+@pytest.mark.parametrize("text,section,variable,operator", [
+    ("Pathologically documented, locally advanced or metastatic solid tumor with a KRAS G12D-mutation", "inclusion",
+     "ras_mutation", "present"),
+    ("Histologically or pathologically confirmed solid tumors with RAS mutation via molecular tests.", "inclusion",
+     "ras_mutation", "present"),
+    ("KRAS mutation positive.", "inclusion", "ras_mutation", "present"),
+    ("Metastatic non-squamous NSCLC without actionable genomic alterations (AGA)", "inclusion", "driver_mutation", "absent"),
+    ("Driver gene mutation negative", "inclusion", "driver_mutation", "absent"),
+    ("Known actionable genomic alterations.", "exclusion", "driver_mutation", "present"),
+    ("Must have an actionable driver mutation for which a front-line TKI is available.", "inclusion", "driver_mutation", "present"),
+    ("Histologically or cytologically confirmed metastatic EGFR mutant NSCLC.", "inclusion", "egfr_mutation", "present"),
+    ("Patient scheduled to undergo lung resection for the treatment of bronchial cancer", "inclusion",
+     "lung_surgery_planned", "present"),
+    ("Confirmed primary non-small cell lung cancer (NSCLC), scheduled for elective curative-intent lobectomy", "inclusion",
+     "lung_surgery_planned", "present"),
+])
+def test_requirements_the_schema_could_not_hold(text, section, variable, operator):
+    """Each kept a trial open to a patient it is plainly not for. The README had
+    listed them as things the schema cannot hold."""
+    record = one(text, variable, section)
+    assert record.operator == operator
+    assert verify(record, text, section)[0]
+
+
+@pytest.mark.parametrize("text,section,variable", [
+    ("Patients with actionable genomic alterations must have received targeted therapy", "inclusion", "driver_mutation"),
+    ("Participants either may have actionable genetic alterations (AGAs) or no AGAs.", "inclusion", "driver_mutation"),
+    ("No other known actionable genomic alterations, such as ROS1, NTRK, BRAF", "inclusion", "driver_mutation"),
+    ("Presence of another known driver oncogene alteration", "exclusion", "driver_mutation"),
+    ("Prior treatment with a KRAS inhibitor.", "exclusion", "ras_mutation"),
+    ("For RAS wild-type patients, an anti-EGFR monoclonal antibody must have been given", "inclusion", "ras_mutation"),
+    ("Patients with actionable mutations including EGFR, ALK, KRAS mutation or BRAF must have progressed", "inclusion", "ras_mutation"),
+    ("Stage IIIB/C or IV NSCLC not amenable to curative surgery", "inclusion", "lung_surgery_planned"),
+])
+def test_naming_a_mutation_is_not_asking_for_one(text, section, variable):
+    kept = [r for r in records(text, section) if r.variable == variable and verify(r, text, section)[0]]
+    assert kept == []
+
+
+def test_a_trial_that_takes_both_groups_asks_for_neither():
+    """NCT07660055 has one line for patients without such a mutation and another
+    for patients with one."""
+    text = ("Inclusion Criteria:\n* Advanced NSCLC without actionable genetic alterations (AGAs)\n"
+            "* Advanced NSCLC with AGAs who have received prior treatment")
+    found = [r for line in split("NCT0", text) for r in extract_line(line)]
+    record, = [r for r in verify_trial("NCT0", text, found) if r.variable == "driver_mutation"]
+    assert record.verified is False and "another line" in record.verify_reasons[0]
+
+
+@pytest.mark.parametrize("title,expected", [
+    ("Pembrolizumab as First Line Treatment for Patients With Metastatic NSCLC", {("prior_lines", "==")}),
+    ("Neoadjuvant Osimertinib + Chemotherapy for EGFR-mutant Stage III NSCLC", {("stage", "not in"), ("egfr_mutation", "present")}),
+    ("Hybrid Prehabilitation Before Thoracic Surgery", {("stage", "not in")}),
+    ("A Study of RMC-9805 in Participants With KRAS G12D-Mutant Solid Tumors", {("ras_mutation", "present")}),
+    ("Elironrasib in Participants With Advanced KRAS G12C Mutant Solid Tumors", {("kras_g12c", "present")}),
+    # and what must not be read out of a title
+    ("ICI Rechallenge for Advanced NSCLC With Long-Term Response to First-Line ICI", set()),
+    ("EGFR-mutant Metastatic NSCLC After First-line Third-generation EGFR-TKIs", {("egfr_mutation", "present")}),
+    ("Osimertinib in Patients Who Had Distant Recurrence After Adjuvant Osimertinib", set()),
+    ("A Drug for Unresectable, Locally Advanced or Metastatic NSCLC", set()),
+    ("Olanzapine for Advanced EGFR-negative NSCLC", set()),
+    ("Patients With NTRK or ROS1 Fusion Positive Solid Tumors", set()),
+    ("A Phase I Study of LM103 in Advanced Solid Tumors", set()),
+])
+def test_what_a_title_says(title, expected):
+    found = title_records(title)
+    assert {(r.variable, r.operator) for r in found} == expected
+    assert all(verify_title(r, title)[0] for r in found)
+
+
+def test_the_second_reading_doubts_a_wrong_title_record():
+    title = "ICI Rechallenge for Advanced NSCLC With Long-Term Response to First-Line ICI"
+    wrong = Criterion("inclusion", "prior_lines", "==", 0, "lines", title)
+    ok, reasons = verify_title(wrong, title)
+    assert not ok and "speak against it" in reasons[0]
+
+
+def test_an_age_the_sentence_permits_is_not_required():
+    """NCT05361174: "over 70 ... may be allowed" had become a 71st birthday to wait for."""
+    text = "Participants who are >70 years of age may be allowed to enroll after discussion with the medical monitor"
+    record = one(text, "age_years")
+    ok, reasons = verify(record, text, "inclusion")
+    assert not ok and "permits an age" in reasons[0]
+
+
+def test_a_rule_marked_for_one_phase_only():
+    text = "(Phase 1b only) Participants who were previously exposed to atezolizumab"
+    record = Criterion("inclusion", "prior_immunotherapy", "present", None, "", text)
+    assert "cohort or part" in verify(record, text, "inclusion")[1][0]
+
+
+# --- found by reading every timing sentence behind a date, December 2026 --------
+
+@pytest.mark.parametrize("text", [
+    "Having a history of alcoholism, drug addiction or drug abuse within 1 year before screening.",
+    "Patients taking ketoconazole who have not completed their last dose at least 2 weeks before starting fingolimod.",
+    "Received treatment with known substrates of organic anion transporting peptide or BCRP within 14 days before the first dose",
+])
+def test_other_drugs_are_not_cancer_treatment(text):
+    """NCT06773507 gave a patient a date in October 2027 because of the word
+    "drug" in "drug addiction"."""
+    kept = [r for r in records(text, "exclusion") if r.variable == "washout_systemic_days"]
+    assert kept == []
+
+
+@pytest.mark.parametrize("text,refused", [
+    ("Major surgery of the GI tract, with the exception of appendectomy, in the past five years", True),
+    ("Major surgery within 4 weeks prior to the first dose", False),
+])
+def test_an_operation_on_one_organ_is_not_any_operation(text, refused):
+    record = one(text, "washout_surgery_days", "exclusion")
+    ok, reasons = verify(record, text, "exclusion")
+    assert ok != refused
+    assert not refused or "one organ" in reasons[0]
+
+
+def test_a_wait_after_treating_meningeal_metastases_is_for_those_who_had_them():
+    text = ("Cerebral or meningeal metastases with clinical symptoms. The below patients were allowed to be included: those who "
+            "were asymptomatic, stable, and finished radiotherapy at least 1 month before")
+    record = Criterion("exclusion", "washout_radiotherapy_days", ">=", 1, "months", text)
+    ok, reasons = verify(record, text, "exclusion")
+    assert not ok and any("brain metastases" in r for r in reasons)

@@ -122,11 +122,16 @@ VARIABLES: dict[str, Variable] = {v.name: v for v in (
     _v("ret_fusion", "fixed", "", ("ret",)),
     _v("her2_mutation", "fixed", "", ("her2", "erbb2")),
     _v("ntrk_fusion", "fixed", "", ("ntrk",)),
+    _v("ras_mutation", "fixed", "", ("kras", "k-ras", "ras", "kirsten"), "any KRAS or RAS mutation, G12C included"),
+    _v("driver_mutation", "fixed", "", ("driver", "actionable", "targetable", "oncogenic", "aga", "agas"),
+       "any mutation with a targeted drug, EGFR and ALK included"),
+    _v("lung_surgery_planned", "fixed", "", ("lobectom", "segmentectom", "resection", "pneumonectom", "surgical candidate",
+                                             "surgery"), "an operation on the lung is planned"),
     _v("pd_l1_tps", "fixed", "%", ("pd-l1", "pdl1", "pd l1", "tps", "tumor proportion")),
     _v("prior_lines", "fixed", "lines",
        ("prior", "previous", "line", "regimen", "treatment-naive", "treatment naive",
         "treatment-naïve", "naive", "naïve",
-        "untreated", "first-line", "first line", "second-line", "undergone any", "received any")),
+        "untreated", "newly diagnosed", "first-line", "first line", "second-line", "undergone any", "received any")),
     _v("prior_immunotherapy", "fixed", "",
        ("pd-1", "pd-l1", "pd1", "pdl1", "ctla", "immune checkpoint", "checkpoint inhibitor",
         "ici", "icis", "immunotherapy", "pembrolizumab", "nivolumab", "atezolizumab",
@@ -159,7 +164,7 @@ CATEGORY_VALUES = {
               "metastatic", "unresectable", "advanced", "locally advanced", "recurrent"),
 }
 PRESENCE = {"egfr_mutation", "alk_fusion", "ros1_fusion", "kras_g12c", "braf_v600e", "met_exon14", "ret_fusion",
-            "her2_mutation", "ntrk_fusion", "prior_immunotherapy", "prior_platinum", "prior_egfr_tki",
+            "her2_mutation", "ntrk_fusion", "ras_mutation", "driver_mutation", "lung_surgery_planned", "prior_immunotherapy", "prior_platinum", "prior_egfr_tki",
             "prior_docetaxel", "measurable_disease", "interstitial_lung_disease", "autoimmune_disease", "hiv",
             "hepatitis_b", "hepatitis_c", "brain_metastases_active", "pregnant"}
 

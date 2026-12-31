@@ -6,6 +6,7 @@ from it. It handles the criteria that are written formulaically:
     measures.py   lab thresholds, ECOG, age, life expectancy
     timing.py     waiting periods ("within 4 weeks before the first dose")
     disease.py    markers, earlier therapies, stage, histology
+    title.py      what the trial's title says about who it is for
     numbers.py    what the three share: numbers, comparison words, units
 
 `ClaudeExtractor` (model.py) asks the Anthropic API for the same records. It
@@ -26,21 +27,22 @@ import json
 
 from ..criteria import Line, split
 from ..schema import Criterion
-from .disease import (histology_records, marker_records, metastasis_records, prior_line_records, stage_records,
-                      stage_values)
+from .disease import (driver_records, histology_records, marker_records, metastasis_records,
+                      operation_records, prior_line_records, stage_records, stage_values)
 from .measures import age_records, clearance_by_unit, ecog_records, lab_records
 from .model import DEFAULT_MODEL, ClaudeExtractor, parse_model_output, response_text
 from .timing import except_named, timed_records
+from .title import title_records
 
 __all__ = ["DEFAULT_MODEL", "ClaudeExtractor", "RuleExtractor", "except_named", "extract_line",
-           "parse_model_output", "response_text", "stage_values"]
+           "parse_model_output", "response_text", "stage_values", "title_records"]
 
 
 def extract_line(line: Line) -> list[Criterion]:
     records = (lab_records(line) + ecog_records(line) + age_records(line)
-               + timed_records(line) + marker_records(line)
+               + timed_records(line) + marker_records(line) + driver_records(line)
                + prior_line_records(line) + histology_records(line) + stage_records(line)
-               + metastasis_records(line))
+               + metastasis_records(line) + operation_records(line))
     records += clearance_by_unit(line, {r.variable for r in records})
     unique: dict[tuple, Criterion] = {}
     for record in records:

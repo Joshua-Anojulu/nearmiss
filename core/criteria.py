@@ -85,6 +85,9 @@ _LIST_TAIL = re.compile(r"^[\s:;,.)]*(?:criteria|conditions?|requirements?|appli
                         r"(?:is|are)\s+met|is\s+true|[A-Za-z]+\s+alterations?)?[\s:;,.(]*$", re.I)
 
 
+TITLE_LINE = -1          # the trial's title, read as a line of its own
+
+
 @dataclass(frozen=True)
 class Line:
     nct: str

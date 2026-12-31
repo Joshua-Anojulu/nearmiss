@@ -12,7 +12,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from core.pipeline import load_profile, run
+from core.pipeline import load_profile, read_from_criteria, run
 
 HORIZON_DAYS = 365          # the page's "next 12 months", build_web.py
 
@@ -20,9 +20,9 @@ HORIZON_DAYS = 365          # the page's "next 12 months", build_web.py
 # lab value or score, trials ruled out, trials with a date inside 12 months,
 # the first of those dates.
 EXPECTED = {
-    "dana": (324, 89, 25, 649, 85, "2026-11-08"),
-    "helen": (120, 9, 211, 747, 1, "2026-11-11"),
-    "marcus": (282, 61, 81, 663, 57, "2026-11-08"),
+    "dana": (259, 76, 19, 733, 75, "2026-11-08"),
+    "helen": (96, 8, 157, 826, 1, "2026-11-11"),
+    "marcus": (217, 53, 67, 750, 50, "2026-11-08"),
 }
 
 
@@ -34,12 +34,12 @@ def test_the_cached_trials_are_the_set_the_readme_names(built):
 
 def test_how_many_records_survive_verification(built):
     _, extracted = built
-    records = [r for trial in extracted.values() for r in trial]
+    records = read_from_criteria(extracted)
     verified = [r for r in records if r.verified]
-    assert len(records) == 17889
-    assert len(verified) == 16041
+    assert len(records) == 18124
+    assert len(verified) == 16214
     refused = (len(records) - len(verified)) / len(records)
-    assert round(refused * 100, 1) == 10.3
+    assert round(refused * 100, 1) == 10.5
 
 
 @pytest.mark.parametrize("name", sorted(EXPECTED))
@@ -88,4 +88,4 @@ def test_a_yes_no_search_would_report_only_the_open_column(built):
     open_now = {v.nct for v in result["verdicts"] if v.status == "eligible_now"}
     dated = {t["nct"] for day in result["calendar"] for t in day["trials"]}
     assert not (open_now & dated)
-    assert len(dated) == 89
+    assert len(dated) == 76

@@ -38,7 +38,7 @@ from pathlib import Path
 from core.criteria import Line, split
 from core.extract import DEFAULT_MODEL, ClaudeExtractor, extract_line
 from core.match import EVENT_FOR
-from core.pipeline import extract_and_verify, load_profile, load_studies, profiles, run
+from core.pipeline import extract_and_verify, load_profile, load_studies, profiles, read_from_criteria, run
 from core.schema import NEGATE, VARIABLES, Criterion
 from core.units import normalise
 from core.verify import verify
@@ -352,11 +352,14 @@ def study_matching() -> dict:
     print(rule("3. MATCHING: three fictional patients against all 1,087 trials"))
     studies = load_studies()
     extracted = extract_and_verify(studies)
-    records = [r for rs in extracted.values() for r in rs]
+    everything = [r for rs in extracted.values() for r in rs]
+    records = read_from_criteria(extracted)
     verified = sum(1 for r in records if r.verified)
-    print(f"{len(records)} criteria extracted ({len(records) / len(studies):.1f} per trial), "
-          f"{verified} verified ({verified / len(records):.1%}); the rest count as unknown\n")
-    kinds = Counter(r.kind for r in records if r.verified)
+    print(f"{len(records)} criteria read from the text ({len(records) / len(studies):.1f} per trial), "
+          f"{verified} verified ({verified / len(records):.1%}); the rest count as unknown")
+    beside = Counter(r.source for r in everything if r.verified)
+    print(f"beside the text: {beside['title']} from trial titles, {beside['registry']} from the registry's age and sex fields\n")
+    kinds = Counter(r.kind for r in everything if r.verified)
     print(f"verified criteria by kind: {dict(kinds)}\n")
     results = {}
     print(f"{'patient':<9}{'yes/no matcher':>15}{'open now':>10}{'on a date':>11}{'if a lab':>10}"

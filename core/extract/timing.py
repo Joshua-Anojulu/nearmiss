@@ -102,7 +102,11 @@ _OTHER_CONDITION = re.compile(
     # chemotherapy washout for at least one fictional patient.
     r"|anti-?retroviral|(?-i:\bART\b)|HAART|antiplatelet|clopidogrel|aspirin|salicyl|heparin|(?-i:\bNSAIDs?\b)"
     r"|\bnitrates?\b|nitroglycerin|appetite|weight\s+(?:loss|gain)|megestrol|anamorelin|cachexia"
-    r"|\bQTc?\b|torsade|arrhythm", re.I)
+    r"|\bQTc?\b|torsade|arrhythm"
+    # "Drug addiction within 1 year", "ketoconazole ... at least 2 weeks before",
+    # "substrates of organic anion transporting peptide within 14 days"
+    r"|alcohol|addict|(?:drug|substance)\s+(?:abuse|use|misuse|dependen)|\b\w+conazole\b|\brifamp|macrolide"
+    r"|\bsubstrates?\b|\btransport(?:er|ing)\b|\bBCRP\b|\bOATP|\bUGT", re.I)
 # A duration that measures how long something lasted or a definition, rather
 # than how long ago a treatment ended: "clinical benefit lasting at least 3
 # months", "progressed more than 365 days from adjuvant therapy", "stable

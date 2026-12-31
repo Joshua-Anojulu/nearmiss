@@ -31,7 +31,7 @@ def _negated_list(text: str, start: int) -> bool:
 
 
 BIOMARKERS = [
-    ("egfr_mutation", r"\bEGFR\b(?![^.;]{0,25}?(?:antibod|inhibitor\s+(?!-?resist)|TKI|tyrosine))|epidermal\s+growth\s+factor\s+receptor"),
+    ("egfr_mutation", r"\bEGFRm?\b(?![^.;]{0,25}?(?:antibod|inhibitor\s+(?!-?resist)|TKI|tyrosine))|epidermal\s+growth\s+factor\s+receptor"),
     ("alk_fusion", r"\bALK\b|anaplastic\s+lymphoma\s+kinase"),
     ("ros1_fusion", r"\bROS-?1\b"),
     ("kras_g12c", r"\bKRAS\s*(?:p\.)?\s*G12C\b|\bG12C\b"),
@@ -41,7 +41,91 @@ BIOMARKERS = [
     ("her2_mutation", r"\bHER-?2\b|\bERBB2\b"),
     ("ntrk_fusion", r"\bNTRK\d?\b"),
 ]
-_ALTERATION = re.compile(r"mutat|alteration|rearrang|fusion|translocation|positive|negative|wild[- ]?type|status|amplif|exon|variant|driver|del|insertion|L858R|T790M|G12C|V600|skipping|aberration", re.I)
+_ALTERATION = re.compile(r"mutat|mutant|alteration|rearrang|fusion|translocation|positive|negative|wild[- ]?type|status|amplif|exon|variant|driver|del|insertion|L858R|T790M|G12C|V600|skipping|aberration", re.I)
+
+# "Harboring a KRAS G12D mutation", "RAS-mutated", "KRAS mutation positive". A
+# G12C mutation has its own variable. Until December 2026 none of these had a
+# place in the schema, and a trial for KRAS G12D stayed open to everybody.
+_RAS = re.compile(r"(?:\b(?:K-?RAS|RAS)\b|\bKirsten\b[^.;]{0,50}?\(KRAS\))(?P<after>[^.;,]{0,40})", re.I)
+_RAS_ALTERED = re.compile(r"^\W{0,3}(?:p\.)?(?:G1[23][A-Z]?|Q61[A-Z]?)?[\s-]*(?:or\s+\w+\s+)?(?:\w+\s+)?(?:mutation|mutant|mutated|alteration|altered|activating)"
+                          r"|^\s+gene\b", re.I)
+# "Without actionable genomic alterations (AGA)", "driver gene negative". The
+# words before it decide whether it is about any driver or about a further one.
+_DRIVER = re.compile(r"\b(?:(?:known|classic|common|oncogenic|genomic|genetic|main)\s+)*(?:actionable|targetable|driver|oncogenic)\s+"
+                     r"(?:(?:driver|oncogenic|genomic|genetic|gene|molecular|activating|tumou?r)\s+)*"
+                     r"(?:mutations?|alterations?|aberrations?|abnormalit\w+|oncogenes?|genes?|kinases?|drivers?)\b(?:\s+mutations?)?|\bAGAs?\b", re.I)
+_ANOTHER = re.compile(r"\b(?:other|another|additional|second|concurrent\w*|concomitant|co-?occurring|except|excluding|besides|than)\b", re.I)
+# "Patients with actionable mutations must have received ..." sets a condition
+# for some patients; it asks nobody to have a mutation, or not to.
+_SOME_PATIENTS = re.compile(r"(?:\b(?:patients?|participants?|subjects?|those|tumou?rs?|cancers?|nsclc)\s+(?:who\s+(?:have|has)|with|without|whose|harbou?ring)\b|^\W*(?:if|for)\b)", re.I)
+_CONDITION = re.compile(r"\b(?:must|should|need|required?|eligible|allowed|permitted|may|enrolled|progress\w*|received|failed)\b", re.I)
+
+
+def driver_records(line: Line) -> list[Criterion]:
+    """A mutation in RAS, and any mutation that has a targeted drug."""
+    text, out = line.text, []
+
+    def add(variable, operator, found):
+        out.append(Criterion(line.section, variable, operator, None, "", clause_around(text, found.start(), found.end()),
+                             0.7, source="rules"))
+
+    for found in _RAS.finditer(text):
+        after = found.group("after")
+        if not _RAS_ALTERED.search(after) or re.match(r"\W{0,3}(?:p\.)?G12C\b", after, re.I):
+            continue
+        clause = clause_around(text, found.start(), found.end())
+        others = {m.group(0).upper() for m in re.finditer(r"\b(?:EGFR|ALK|ROS-?1|BRAF|MET|HER-?2|NTRK|RET)\b", clause)}
+        if line.section == "inclusion" and (others or _is_condition(clause, found.group(0))):
+            continue                       # one of several genes, or a rule for those who have it
+        if re.search(r"\b(?:inhibitors?|treat\w*|therap\w*)\b[^.;]{0,30}$", text[:found.start()], re.I):
+            continue                       # "treated with inhibitors against KRAS G12D"
+        add("ras_mutation", "present", found)
+        break
+    found = _DRIVER.search(text)
+    if found:
+        clause = clause_around(text, found.start(), found.end())
+        start = clause.find(found.group(0))
+        before, after = clause[:start], clause[start + len(found.group(0)):]
+        absent = re.search(r"\b(?:without|no|not|absence\s+of|negative|lack\w*)\b[^,.;()]{0,45}$", before, re.I) \
+            or re.match(r"[^,.;()]{0,25}[\s-]negative\b", after, re.I)
+        if _ANOTHER.search(before[-40:]) or re.match(r"[^.;]{0,40}\b(?:other\s+than|except|excluding)\b", after, re.I):
+            pass                           # a further mutation beside the one the trial is about
+        elif _is_condition(clause, found.group(0)) or text.rstrip().endswith(":") and line.section == "inclusion":
+            pass                           # a rule for some patients, or the heading over one
+        elif line.section == "exclusion" and not absent:
+            add("driver_mutation", "present", found)
+        elif line.section == "inclusion" and absent:
+            add("driver_mutation", "absent", found)
+        elif line.section == "inclusion" and re.search(r"\bmust\s+have\s+an?\s+(?:known\s+)?$|\bpositive\s+for\s+(?:known\s+)?$", before, re.I):
+            add("driver_mutation", "present", found)
+    return out
+
+
+# "Scheduled for elective lobectomy", "candidate for pulmonary resection". The
+# opposite, "not amenable to curative surgery", is far more common.
+_LUNG_OPERATION = re.compile(
+    r"\b(?:scheduled|planned|planning|elective|candidates?|eligible|suitable|amenable|undergoing|referred)\b[^.;]{0,60}?"
+    r"\b(?:lobectom\w*|segmentectom\w*|segmental\s+resection|pneumonectom\w*|sleeve\s+resection"
+    r"|(?:lung|pulmonary|curative|radical|definitive|anatomic(?:al)?|R0)\s+(?:\w+\s+){0,2}?(?:resections?|surgery))"
+    r"|\bsurgical\s+candidates?\b|\bcandidates?\s+for\s+(?:surgery|(?:surgical\s+)?resection)\b", re.I)
+_NO_OPERATION = re.compile(r"\b(?:not|no|never|without|unsuitable|ineligible|inoperable|unresectable|refus\w*|unwilling|decline\w*|neither"
+                           r"|metasta\w*|advanced|stage\s+IV|biopsy|if|whether|both)\b", re.I)
+
+
+def operation_records(line: Line) -> list[Criterion]:
+    found = _LUNG_OPERATION.search(line.text) if line.section == "inclusion" else None
+    if not found:
+        return []
+    clause = clause_around(line.text, found.start(), found.end())
+    if _NO_OPERATION.search(clause):
+        return []
+    return [Criterion(line.section, "lung_surgery_planned", "present", None, "", clause, 0.7, source="rules")]
+
+
+def _is_condition(clause: str, named: str) -> bool:
+    who = _SOME_PATIENTS.search(clause[:clause.find(named)] if named in clause else clause)
+    return bool(who) and bool(_CONDITION.search(clause[clause.find(named) + len(named):]))
+
 
 PRIOR = [
     ("prior_immunotherapy", r"anti-?PD-?(?:L)?1|PD-?1\s*/\s*PD-?L1|PD-?(?:L)?1\s+(?:inhibitor|antibod|blockade|agent)|immune\s+checkpoint|checkpoint\s+inhibitor|\bICIs?\b|pembrolizumab|nivolumab|atezolizumab|durvalumab|cemiplimab|tislelizumab|sintilimab|camrelizumab|toripalimab"),
@@ -155,7 +239,13 @@ _PRIOR_LINES = [
 ]
 _TREATMENT_NAIVE = re.compile(
     r"treatment[- ]na[iï]ve|no\s+prior\s+(?:systemic\s+)?(?:anti-?cancer\s+|anticancer\s+)?(?:therapy|treatment|chemotherapy)\s+for\s+(?:advanced|metastatic|recurrent|stage\s+IV)"
-    r"|not\s+(?:have\s+)?(?:previously\s+)?received\s+(?:any\s+)?(?:prior\s+)?systemic\s+(?:therapy|treatment)\s+for\s+(?:advanced|metastatic)"
+    r"|not\s+(?:have\s+)?(?:previously\s+)?received\s+(?:any\s+)?(?:prior\s+)?systemic\s+(?:therapy|treatment)\s+for\s+(?:(?:their|the)\s+)?"
+    r"(?:advanced|metastatic)"
+    r"|\bna[iï]ve\s+to\s+(?:any\s+)?(?:prior\s+)?systemic\s+(?:anti-?\s?cancer\s+|anti-?\s?tumou?r\s+)?(?:treatment|therapy)"
+    # "Newly diagnosed, histologically verified NSCLC", but not "newly
+    # diagnosed brain metastases" or "newly diagnosed or recurrent"
+    r"|^\W*(?:(?:patients?|participants?|subjects?|has|have|must|with|histologically|cytologically|pathologically|or|confirmed)\W+){0,6}?newly[- ]diagnosed\b"
+    r"(?![^.;]{0,60}(?:\bbrain\b|leptomening|metastas[ie]s|recurren|\bor\s+(?:receiving|patients|treated|on)\b|\bor\s+not\b))"
     r"|no\s+previous\s+line\s+of\s+treatment|first[- ]line\s+treatment\s+na[iï]ve"
     r"|(?:no|absence\s+of|without)\s+(?:any\s+)?(?:previous|prior)\s+(?:systemic\s+)?(?:anti-?cancer\s+)?"
     r"(?:treatment|therapy|chemotherapy)\s+for\s+(?:(?:or|the)\s+)?(?:[\w-]+\s+){0,4}?(?:advanced|metastatic|recurrent|stage\s+IV)"
@@ -282,7 +372,7 @@ def stage_records(line: Line) -> list[Criterion]:
     if not re.search(r"histolog|cytolog|patholog|confirmed|diagnos|documented|target\s+population", text, re.I) \
             and not _STAGE_ROMAN.search(text):
         return []
-    if not re.search(r"NSCLC|non-?\s*small[- ]cell|lung\s+(?:cancer|carcinoma)|tumou?r|carcinoma", text, re.I) \
+    if not re.search(r"NSCLC|non-?\s*small[- ]cell|lung\s+(?:cancer|carcinoma)|tumou?r|carcinoma|\bTNM\b|\bAJCC\b|\bN[0-3]\s*M[01]\b", text, re.I) \
             and not re.match(r"\W*(?:at\s+|clinical\s+|pathological\s+)?stages?\s+(?:I|V)", text, re.I):
         return []                      # "At stage II-IIIA (TNM Staging, Version 8)" names its stage first
     values = []
