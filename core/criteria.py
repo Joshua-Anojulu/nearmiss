@@ -70,9 +70,10 @@ _BULLET = re.compile(
 # A line that introduces alternatives ("patients must have one of the
 # following:") or exceptions ("... within 3 years, with the following
 # exceptions:"). The lines nested under it are not requirements on their own:
-# 111 of the 1,087 trials have such a list, and reading each alternative as a
-# separate inclusion criterion demanded "no brain metastases" and "untreated
-# brain metastases" of the same patient.
+# 151 of the 1,087 trials have such a list (65 of alternatives, 101 of
+# exceptions), and reading each alternative as a separate inclusion criterion
+# demanded "no brain metastases" and "untreated brain metastases" of the same
+# patient.
 ALTERNATIVES = re.compile(
     r"\b(?:at\s+least|only|any)\s+(?:1|one)\s+of\s+(?:the\s+)?(?:following|below)"
     r"|\bone\s+of\s+the\s+(?:following|below)|\beither\s+of\s+the\s+following", re.I)

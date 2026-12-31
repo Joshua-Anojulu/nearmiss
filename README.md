@@ -4,9 +4,9 @@ Nearmiss reads the entry rules of 1,087 lung cancer trials that are looking for 
 
 ![The Nearmiss page for Dana R., an invented patient, on 7 November 2026. The headline says 85 trials turn her away today only because it is too soon, and the first opens the next day. Under it a chart of yellow bars runs from her last treatment to the day each group of trials opens, from 8 November to October 2027.](docs/page.png)
 
-Each bar runs from the treatment that blocks a group of trials to the day those trials open. A separate AI agent that never saw the code judged 19 dates like these, drawn across the three invented patients, on the build in this repository. 15 were right, 1 was early, and 3 should not have been dates at all. [What it found](#the-audits).
+Each bar runs from the treatment that blocks a group of trials to the day those trials open. A separate AI agent that never saw the code judged 19 dates like these, drawn across the three invented patients, on the build in this repository. 15 were right, 1 was early, and 3 should not have been dates at all. In 6 of the 19, some other rule of the trial shuts the patient out anyway, so "only because it is too soon" is an upper bound. [What it found](#the-audits).
 
-This started at a hackathon and it is still a prototype. It is not medical advice, no clinician has reviewed it, and all three patients in it are invented.
+This is a prototype. It is not medical advice, no clinician has reviewed it, and all three patients in it are invented.
 
 ## What is measured here, and what is not
 
@@ -110,6 +110,8 @@ What the audits kept finding, in order of how much it mattered:
 - **Rules for one part of a trial applied to the whole of it**, lists read as one item ("adenocarcinoma or squamous cell carcinoma" read as squamous only), and half-life clauses where the sentence does not say which window wins.
 
 Everything the schema can hold is fixed, with a test named after the audit that found it. On the fixed build the second audit's trials agree with the auditor on 47 of 50 and the third audit's on 45 of 50, but those are my check of my own fixes, so they are not estimates. The fourth audit is.
+
+A right date is not yet a trial that would take the patient. In 5 of the 20 dates of the second audit and 6 of the 19 of the fourth, a rule of another kind rules the patient out anyway, such as a required mutation the profile says they lack.
 
 Read together: the dates are the strongest claim on the page, a permanent rule-out holds about four times in five, and "open today" is the weakest thing here. In the last audit 3 of 15 trials shown as open were clearly open, 6 more could not be settled from a profile at all, and 6 were not open. That is why the page leads with dates and labels "open today" as unchecked rather than as eligible.
 

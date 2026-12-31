@@ -61,8 +61,8 @@ Exclusion Criteria:
 
 
 def test_alternatives_and_exceptions_are_marked():
-    """In 111 trials, alternatives nested under 'one of the following' were read
-    as separate requirements: 'no brain metastases' and 'untreated brain
+    """Alternatives nested under 'one of the following' were read as separate
+    requirements: 'no brain metastases' and 'untreated brain
     metastases' demanded of the same patient."""
     by_text = {l.text: l for l in split("NCT0", ALTERNATIVES_TEXT)}
     assert by_text["No evidence of brain metastases"].context == "alternatives"
@@ -854,7 +854,7 @@ def test_palliative_window_is_an_exception_to_the_general_one():
     "Randomized Pilot Exclusion",
 ])
 def test_prefixed_exclusion_headings(heading):
-    """43 trials headed their exclusions this way, and every exclusion under
+    """48 trials head their exclusions this way, and every exclusion under
     them was read as an inclusion requirement: "Major surgery within 4 weeks"
     demanded recent surgery."""
     lines = split("NCT0", f"Inclusion Criteria:\n* Age >= 18 years\n{heading}\n* Major surgery within 4 weeks")
