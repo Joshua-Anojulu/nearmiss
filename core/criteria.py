@@ -24,8 +24,10 @@ _HEADING = re.compile(
 # Headings with a sponsor's own prefix or a section number: "Select Exclusion
 # Criteria:", "Core Inclusion Criteria (Radiation Phase)", "4.2 Exclusion
 # Criteria", "The main exclusion criteria include but are not limited to the
-# following:". 43 trials used one; every exclusion under it was read as an
-# inclusion requirement, so "Major surgery within 4 weeks" demanded recent surgery.
+# following:". 48 of the 1,087 cached trials are reached only through this
+# pattern or the sentence one below; before they were, every exclusion under
+# such a heading was read as an inclusion requirement, so "Major surgery
+# within 4 weeks" demanded recent surgery.
 _PREFIXED_HEADING = re.compile(
     r"^\W*(?:\d+(?:\.\d+)*\.?\s*)?(?:[A-Za-z0-9]+\s+){0,3}?(inclusion|exclusion)\s+criteri(?:a|on)\b"
     r"(?!\s+(?:as\s+defined|could\s+apply|may\s+apply|per\s+protocol|will\s+apply))[^.]{0,90}$"
