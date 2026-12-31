@@ -1,0 +1,36 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # The README promises Python 3.10 or later, so both ends are run.
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Tests
+        run: uv run --with pytest python -m pytest -q
+      - name: The measurements the README quotes
+        run: uv run python eval.py
+      - name: The page data builds
+        run: uv run python build_web.py
+
+# No key and no network beyond the runner's own setup: the pipeline, the
+# evaluation and the page all run on the trials cached in data/. The optional
+# model extractor is never called here.
