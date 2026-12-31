@@ -2,9 +2,9 @@
 
 Nearmiss reads the entry rules of 1,087 lung cancer trials that are looking for patients, and finds the ones that are turning a particular patient away only because something happened too recently. For each of those it gives the day the wait is over, the sentence in the trial's own rules that sets the wait, and the sum behind the date.
 
-![The Nearmiss page for Dana R., an invented patient, on 7 November 2026. The headline reads "85 trials turn Dana away today only because it is too soon. The first opens on Sunday 8 November, 1 day from now." Under it a chart of yellow bars runs from the day of her last treatment to the day each group of trials opens, the first on 8 November and the last in October 2027. At the foot: a yes/no search finds 324 trials that nothing rules out today, and Nearmiss shows the same 324 plus 85 that open on a known date and 25 that hinge on a lab value or score.](docs/page.png)
+![The Nearmiss page for Dana R., an invented patient, on 7 November 2026. The headline says 85 trials turn her away today only because it is too soon, and the first opens the next day. Under it a chart of yellow bars runs from her last treatment to the day each group of trials opens, from 8 November to October 2027.](docs/page.png)
 
-A separate AI agent that never saw the code judged 19 dates like these, drawn across the three invented patients, on the build in this repository. 15 were right, 1 was early, and 3 should not have been dates at all. [What it found](#the-audits).
+Each bar runs from the treatment that blocks a group of trials to the day those trials open. A separate AI agent that never saw the code judged 19 dates like these, drawn across the three invented patients, on the build in this repository. 15 were right, 1 was early, and 3 should not have been dates at all. [What it found](#the-audits).
 
 This started at a hackathon and it is still a prototype. It is not medical advice, no clinician has reviewed it, and all three patients in it are invented.
 
@@ -12,7 +12,7 @@ This started at a hackathon and it is still a prototype. It is not medical advic
 
 - **You can re-run this.** `python eval.py` scores the extractor against 60 criterion lines labelled by a separate AI agent that never saw it, puts the verifier against 769 corrupted rules, and matches all three patients against all 1,087 trials. `python -m pytest` runs 198 tests, 7 of which pin the numbers on this page to a real run of the whole pipeline.
 - **You cannot re-run this.** The four independent audits below. Their verdict files are not in this repository, so for those numbers you have my summary and nothing to check it against.
-- **This never ran at all.** The project was specified around a model reading the criteria, and `core/extract.py` has that path (`--extractor claude`). It has never been called with an API key, so there is no result from it, here or anywhere. Every number on this page comes from the rule extractor instead.
+- **This never ran at all.** The project was specified around a model reading the criteria, and `core/extract.py` has that path (`--extractor claude`). It has never been called with an API key, and there is no result from it in this repository. Every number on this page comes from the rule extractor instead.
 
 ## Try it
 
@@ -46,7 +46,7 @@ A yes/no search reports the first column and nothing else. Everything to the rig
 
 Dana's first date is a phase 3 trial for non-squamous NSCLC progressing on pembrolizumab, which is her situation (NCT07660094). It asks for more than 14 days since cytotoxic chemotherapy. Her last dose was 24 October, so it opens on 8 November, the day after the search was run.
 
-![One opening date on the page. Sunday 8 November, 1 trial, in 1 day: the AURORA trial, NCT07660094, phase 3, Candel Therapeutics. Under it the protocol sentence "Cytotoxic chemotherapy: > 14 days from the last dose" with the words marked, then the line "24 Oct, last dose of carboplatin and pemetrexed, plus 15 days: clears Sun 8 Nov", then "31 other criteria met, nothing left unchecked".](docs/trial.png)
+![One opening date on the page: Sunday 8 November, the AURORA trial. Under the title the protocol sentence "Cytotoxic chemotherapy: > 14 days from the last dose" is marked, then the sum, then the note "31 other criteria met, nothing left unchecked".](docs/trial.png)
 
 Every trial on the page also says how many of its criteria were not checked, and why.
 
@@ -148,7 +148,7 @@ tests/                198 tests, most named after the bug they pin
 Nearmiss_one_page.pdf the one-page summary
 ```
 
-`.github/workflows/check.yml` runs the tests, `eval.py` and `build_web.py` on Python 3.10 and 3.13 for every push and pull request. No key, no network, nothing paid.
+`.github/workflows/check.yml` runs the tests, `eval.py` and `build_web.py` on Python 3.10 and 3.13 for every push to main and every pull request. No key, no network, nothing paid.
 
 ## How this was made
 
