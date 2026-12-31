@@ -319,113 +319,114 @@ def _relevant_course(record: Criterion, events: dict):
     return max(str(c[date_key]) for c in relevant), ""
 
 
+def demand(record: Criterion) -> tuple[str, object, str, int | None]:
+    """What a record asks of a patient, ready to compare: the operator as an
+    inclusion requirement, the threshold in the variable's own unit (None if the
+    unit was not understood), that unit, and the window in whole calendar months
+    where it was stated in months or years. The page gets exactly this."""
+    op, value = record.inclusion_form()
+    if op in ("present", "absent"):
+        return op, None, "", None
+    if op in ("in", "not in"):
+        return op, sorted({str(v).lower() for v in (value if isinstance(value, list) else [value])}), "", None
+    threshold, unit = normalise(record.variable, value, record.unit)
+    return op, threshold, unit, _calendar_months(record) if record.variable in EVENT_FOR else None
+
+
 def evaluate(record: Criterion, profile: dict, as_of: date) -> Outcome:
     if record.verified is False:
         return Outcome(record, "unknown", why_unknown="did not pass verification: "
                        + "; ".join(record.verify_reasons))
-    op, value = record.inclusion_form()
-    facts = {"sex": profile.get("sex"), **profile.get("facts", {})}
-    events = profile.get("events", {})
-    variable = record.variable
-
-    if op in ("present", "absent"):
-        has = facts.get(variable)
-        if has is None:
-            return Outcome(record, "unknown", why_unknown="not in the profile",
-                           required=_words(op, None, ""))
-        ok = bool(has) == (op == "present")
-        return Outcome(record, "pass" if ok else "fail", "fixed" if record.kind != "mutable" else "mutable",
-                       bool(has), _words(op, None, ""))
-
-    if op in ("in", "not in"):
-        have = facts.get(variable)
-        if have is None:
-            return Outcome(record, "unknown", why_unknown="not in the profile")
-        have_set = {str(x).lower() for x in (have if isinstance(have, list) else [have])}
-        want = {str(x).lower() for x in (value if isinstance(value, list) else [value])}
-        overlap = bool(have_set & want)
-        ok = overlap if op == "in" else not overlap
-        return Outcome(record, "pass" if ok else "fail", "fixed", sorted(have_set),
-                       _words(op, sorted(want), ""))
-
-    threshold, unit = normalise(variable, value, record.unit)
-    if threshold is None:
+    op, asked, unit, months = demand(record)
+    if op in ("present", "absent", "in", "not in"):
+        return _against_fact(record, op, asked, {"sex": profile.get("sex"), **profile.get("facts", {})})
+    if asked is None:
         return Outcome(record, "unknown", why_unknown=f"unit not understood ({unit})")
-    required = _words(op, threshold, unit)
+    required = _words(op, asked, unit)
+    if record.variable == "age_years":
+        return _against_age(record, op, asked, required, profile, as_of)
+    if record.variable in EVENT_FOR:
+        return _against_event(record, op, asked, required, months, profile.get("events", {}), as_of)
+    return _against_number(record, op, asked, required, profile.get("facts", {}))
 
-    if variable == "age_years":
-        born = _date(profile.get("dob"))
-        if born is None:
-            return Outcome(record, "unknown", why_unknown="no date of birth", required=required)
-        age = _age(born, as_of)
-        if _compare(op, age, threshold):
-            return Outcome(record, "pass", patient_value=age, required=required)
-        if op in (">=", ">"):
-            whole = math.ceil(threshold) if op == ">=" else math.floor(threshold) + 1
-            return Outcome(record, "fail", "timed", age, required,
-                           resolves_on=_birthday(born, int(whole)))
-        return Outcome(record, "fail", "fixed", age, required)
 
-    if variable in ("washout_systemic_days", "washout_radiotherapy_days") and \
-            (("systemic" in events and variable == "washout_systemic_days") or
-             ("radiotherapy" in events and variable == "washout_radiotherapy_days")):
+def _against_fact(record: Criterion, op: str, asked: list | None, facts: dict) -> Outcome:
+    """A mutation, an earlier therapy, a stage: there or not there."""
+    have = facts.get(record.variable)
+    if have is None:
+        return Outcome(record, "unknown", why_unknown="not in the profile")
+    if asked is None:
+        ok, have = bool(have) == (op == "present"), bool(have)
+        kind = "mutable" if record.kind == "mutable" else "fixed"
+    else:
+        have = sorted({str(x).lower() for x in (have if isinstance(have, list) else [have])})
+        ok, kind = bool(set(have) & set(asked)) == (op == "in"), "fixed"
+    return Outcome(record, "pass" if ok else "fail", kind, have, _words(op, asked, ""))
+
+
+def _against_age(record: Criterion, op: str, asked: float, required: str, profile: dict, as_of: date) -> Outcome:
+    born = _date(profile.get("dob"))
+    if born is None:
+        return Outcome(record, "unknown", why_unknown="no date of birth", required=required)
+    age = _age(born, as_of)
+    if _compare(op, age, asked):
+        return Outcome(record, "pass", patient_value=age, required=required)
+    if op in (">=", ">"):
+        whole = math.ceil(asked) if op == ">=" else math.floor(asked) + 1
+        return Outcome(record, "fail", "timed", age, required, resolves_on=_birthday(born, int(whole)))
+    return Outcome(record, "fail", "fixed", age, required)
+
+
+def _against_event(record: Criterion, op: str, asked: float, required: str, months: int | None, events: dict,
+                   as_of: date) -> Outcome:
+    """Time since a treatment, an operation, a heart attack, another cancer."""
+    variable, wait = record.variable, op in (">=", ">")
+    courses = {"washout_systemic_days": "systemic", "washout_radiotherapy_days": "radiotherapy"}.get(variable)
+    if courses in events:
         happened, note = _relevant_course(record, events)
         if note:
-            if op in ("<", "<="):
-                # The rule requires recent treatment of a kind this patient
-                # never had, so it can never be met.
-                return Outcome(record, "fail", "fixed", note, required)
-            return Outcome(record, "pass", patient_value=note, required=required)
-    elif variable in EVENT_FOR:
-        happened = events.get(EVENT_FOR[variable], "missing")
+            # Nothing this patient had is covered. A wait is then met; a demand
+            # for recent treatment of that kind can never be.
+            return Outcome(record, "pass", patient_value=note, required=required) if wait else \
+                Outcome(record, "fail", "fixed", note, required)
     else:
-        happened = "not an event"
-    if variable in EVENT_FOR:
-        if happened == "missing":
-            return Outcome(record, "unknown", why_unknown="the profile does not record this event",
-                           required=required)
-        if happened is None:                 # never happened
-            if op in (">=", ">"):
-                return Outcome(record, "pass", patient_value="never", required=required)
-            return Outcome(record, "fail", "fixed", "never", required)
-        if record.half_life_rule and variable == "washout_systemic_days" and op in (">=", ">"):
-            return _half_life_outcome(record, events, op, threshold, required, as_of)
-        when = _date(happened)
-        elapsed = (as_of - when).days
-        months = _calendar_months(record)
-        if months is not None:
-            # "Within the last 5 years" ends on the fifth anniversary, not
-            # 1,825 days later: counted in days, three dates came out two days
-            # early across leap years.
-            boundary = _add_months(when, months)
-            required = _words(op, record.value, record.unit)
-            met = {">=": as_of >= boundary, ">": as_of > boundary,
-                   "<": as_of < boundary, "<=": as_of <= boundary}.get(op)
-            if met:
-                return Outcome(record, "pass", patient_value=f"{elapsed} days", required=required)
-            if op in (">=", ">"):
-                return Outcome(record, "fail", "timed", f"{elapsed} days", required,
-                               resolves_on=boundary + timedelta(days=1 if op == ">" else 0))
-            return Outcome(record, "fail", "fixed", f"{elapsed} days", required)
-        if _compare(op, elapsed, threshold):
-            return Outcome(record, "pass", patient_value=f"{elapsed} days", required=required)
-        if op in (">=", ">"):
-            wait = math.ceil(threshold) + (1 if op == ">" else 0)
-            return Outcome(record, "fail", "timed", f"{elapsed} days", required,
-                           resolves_on=when + timedelta(days=wait))
-        return Outcome(record, "fail", "fixed", f"{elapsed} days", required)
+        happened = events.get(EVENT_FOR[variable], "missing")
+    if happened == "missing":
+        return Outcome(record, "unknown", why_unknown="the profile does not record this event", required=required)
+    if happened is None:                     # never happened
+        return Outcome(record, "pass", patient_value="never", required=required) if wait else \
+            Outcome(record, "fail", "fixed", "never", required)
+    if record.half_life_rule and variable == "washout_systemic_days" and wait:
+        return _half_life_outcome(record, events, op, asked, required, as_of)
+    when = _date(happened)
+    elapsed = f"{(as_of - when).days} days"
+    if months is not None:
+        # "Within the last 5 years" ends on the fifth anniversary, not
+        # 1,825 days later: counted in days, three dates came out two days
+        # early across leap years.
+        clears, required = _add_months(when, months), _words(op, record.value, record.unit)
+    else:
+        clears = when + timedelta(days=math.ceil(asked))
+    after = clears + timedelta(days=1)
+    ok = {">=": as_of >= clears, ">": as_of >= after, "<": as_of < clears, "<=": as_of < after,
+          "==": as_of == clears, "!=": as_of != clears}[op]
+    if ok:
+        return Outcome(record, "pass", patient_value=elapsed, required=required)
+    if wait:
+        return Outcome(record, "fail", "timed", elapsed, required, resolves_on=after if op == ">" else clears)
+    return Outcome(record, "fail", "fixed", elapsed, required)
 
-    have = facts.get(variable)
+
+def _against_number(record: Criterion, op: str, asked: float, required: str, facts: dict) -> Outcome:
+    """A lab value, a score, a count of earlier treatments."""
+    have = facts.get(record.variable)
     if have is None or isinstance(have, bool):
         return Outcome(record, "unknown", why_unknown="not in the profile", required=required)
-    if _compare(op, float(have), threshold):
+    if _compare(op, float(have), asked):
         return Outcome(record, "pass", patient_value=have, required=required)
-    kind = record.kind
-    distance = None
-    if kind == "mutable":
-        sigma = SIGMA.get(variable)
-        distance = abs(float(have) - threshold) / sigma if sigma else None
-    return Outcome(record, "fail", kind, have, required, distance=distance)
+    sigma = SIGMA.get(record.variable) if record.kind == "mutable" else None
+    return Outcome(record, "fail", record.kind, have, required,
+                   distance=abs(float(have) - asked) / sigma if sigma else None)
 
 
 def _half_life_outcome(record: Criterion, events: dict, op: str, threshold: float, required: str,

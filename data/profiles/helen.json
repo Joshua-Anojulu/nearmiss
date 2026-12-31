@@ -5,6 +5,7 @@
  "as_of": "2026-11-07",
  "dob": "1950-05-21",
  "sex": "female",
+ "plain": "Helen is 76. Her lung cancer was found recently and has not been treated yet, except for radiotherapy to a painful bone, which ended ten days ago.",
  "summary": "76, newly diagnosed stage IV squamous cell carcinoma, untreated. ECOG 2. Creatinine clearance 48. Palliative radiotherapy to a painful bone lesion finished ten days ago. Treated for early breast cancer three years ago.",
  "facts": {
   "interstitial_lung_disease": false,

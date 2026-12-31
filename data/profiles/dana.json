@@ -5,6 +5,7 @@
  "as_of": "2026-11-07",
  "dob": "1964-03-14",
  "sex": "female",
+ "plain": "Dana is 62. Her lung cancer has spread, and she had her last chemotherapy and immunotherapy two weeks ago.",
  "summary": "62, stage IV non-squamous adenocarcinoma, no driver mutation, PD-L1 60%. Progressed on first-line carboplatin, pemetrexed and pembrolizumab; last dose two weeks ago. Palliative radiotherapy to a rib lesion finished 18 days ago. Otherwise well: ECOG 1, labs in range.",
  "facts": {
   "interstitial_lung_disease": false,

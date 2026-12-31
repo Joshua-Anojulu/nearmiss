@@ -5,6 +5,7 @@
  "as_of": "2026-11-07",
  "dob": "1971-09-02",
  "sex": "male",
+ "plain": "Marcus is 55. The tablet that held his lung cancer in check has stopped working. He took the last one five days ago.",
  "summary": "55, stage IV adenocarcinoma with an EGFR exon 19 deletion. Progressed on osimertinib, last dose five days ago. ECOG 1. Platelets 92, just under the usual 100 cut-off. Treated brain metastases, stable on imaging.",
  "facts": {
   "interstitial_lung_disease": false,

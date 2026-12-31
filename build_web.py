@@ -1,26 +1,34 @@
 #!/usr/bin/env python3
-"""Build web/data.js, the data the calendar page reads.
+"""Build web/data.js, the data the page reads.
 
-Runs the same pipeline as eval.py (extract, verify, match) for each fictional
-patient and writes the result as one JavaScript file, so web/index.html opens
-straight from disk with no server.
+Runs the same pipeline as eval.py up to the verified rules and writes them for
+every trial, with the three invented patients beside them. The matching itself
+happens in the page (web/match.js), so that a visitor can move the day or
+change the patient. tests/test_page.py holds that matcher to core/match.py.
 
     python build_web.py
+
+The result is one JavaScript file, so web/index.html opens straight from disk
+with no server.
 """
 from __future__ import annotations
 
 import json
 import re
 from collections import Counter
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 
-from core.criteria import split
-from core.match import course_applies, describe
-from core.pipeline import extract_and_verify, load_profile, load_studies, profiles, read_from_criteria, run
+from core.criteria import TITLE_LINE, split
+from core.match import SIGMA, course_applies, course_half_life, demand
+from core.pipeline import extract_and_verify, load_profile, load_studies, profiles, read_from_criteria
+from core.schema import VARIABLES, Criterion
+from eval import AUDITS, score_audit
 
 ROOT = Path(__file__).resolve().parent
-HORIZON_DAYS = 365
+OPS = [">=", "<=", ">", "<", "==", "!=", "in", "not in", "present", "absent"]
+ASKED = 10                          # the column of a rule's row that holds the threshold
+SHOWN_FIRST = ("dana", "marcus", "helen")
 
 LABEL = {
     "washout_systemic_days": "time since systemic therapy",
@@ -40,7 +48,8 @@ LABEL = {
     "histology": "histology", "stage": "stage", "egfr_mutation": "EGFR mutation", "alk_fusion": "ALK fusion",
     "ros1_fusion": "ROS1 fusion", "kras_g12c": "KRAS G12C", "braf_v600e": "BRAF V600E",
     "met_exon14": "MET exon 14 skipping", "ret_fusion": "RET fusion", "her2_mutation": "HER2 mutation",
-    "ntrk_fusion": "NTRK fusion", "pd_l1_tps": "PD-L1 score", "prior_lines": "prior lines of therapy",
+    "ntrk_fusion": "NTRK fusion", "ras_mutation": "KRAS or RAS mutation", "driver_mutation": "a driver mutation",
+    "brain_metastases": "brain metastases", "lung_surgery_planned": "a planned lung operation", "pd_l1_tps": "PD-L1 score", "prior_lines": "prior lines of therapy",
     "prior_immunotherapy": "prior immunotherapy", "prior_platinum": "prior platinum chemotherapy",
     "prior_egfr_tki": "prior EGFR inhibitor", "prior_docetaxel": "prior docetaxel",
     "measurable_disease": "measurable disease", "interstitial_lung_disease": "interstitial lung disease",
@@ -68,153 +77,73 @@ def _reason_kind(reason: str) -> str:
             (r"negat", "negation does not match"),
             (r"sits under", "wrong section"),
             (r"not a valid record", "not valid under the schema"),
-            (r"does not mention", "a listed value is not named")):
+            (r"does not mention", "a listed value is not named"),
+            (r"cohort or part|one part", "a rule for one cohort or part of the trial"),
+            (r"another cancer", "a rule for another cancer's cohort"),
+            (r"such a mutation|with or without", "a rule for some patients only")):
         if re.search(pattern, reason):
             return kind
     return "other"
 
 
-def _event_text(variable: str, event_day: date, profile: dict, qualifier=None) -> str:
-    """The treatment a date counts from: only the courses the rule covers."""
-    events = profile.get("events", {})
-    if variable == "washout_systemic_days":
-        agents = [c["agent"] for c in events.get("systemic", []) if str(c.get("last_dose"))[:10] == event_day.isoformat()
-                  and course_applies(qualifier, "class", c)]
-        return f"last dose of {' and '.join(agents)}" if agents else "last systemic therapy"
-    if variable == "washout_radiotherapy_days":
-        sites = [f"{c.get('intent', '')} radiotherapy to the {c.get('site', '')}".strip()
-                 for c in events.get("radiotherapy", []) if str(c.get("end"))[:10] == event_day.isoformat()
-                 and course_applies(qualifier, "intent", c)]
-        return f"end of {sites[0]}" if sites else "last radiotherapy"
-    return {"washout_surgery_days": "last surgery", "washout_steroid_days": "last steroid dose",
-            "washout_investigational_days": "last investigational agent",
-            "washout_live_vaccine_days": "last live vaccine", "days_since_cardiac_event": "last cardiac event",
-            "days_since_other_malignancy": "diagnosis of the earlier cancer"}.get(variable, "the event")
+class _Index:
+    """A list of things that repeat, each written once and referred to by number."""
+
+    def __init__(self) -> None:
+        self.items: list = []
+        self._at: dict[str, int] = {}
+
+    def __call__(self, item) -> int:
+        key = json.dumps(item, ensure_ascii=False)
+        if key not in self._at:
+            self._at[key] = len(self.items)
+            self.items.append(item)
+        return self._at[key]
 
 
-def _timing(outcome, profile: dict, as_of: date) -> dict:
-    """How a timed date is computed, in parts the page can show."""
-    c = outcome.criterion
-    if c.variable == "age_years":
-        age = outcome.resolves_on.year - date.fromisoformat(profile["dob"]).year
-        return {"event": f"turns {age}", "event_date": None, "wait_days": None}
-    elapsed = int(str(outcome.patient_value).split()[0])
-    event_day = as_of - timedelta(days=elapsed)
-    wait = (outcome.resolves_on - event_day).days
-    event = _event_text(c.variable, event_day, profile, c.qualifier)
-    return {"event": event, "event_date": event_day.isoformat(), "wait_days": wait}
+def _rule(record: Criterion, text: str, variables: list[str], qualifiers: _Index, reasons: _Index) -> list:
+    """One rule as a row. web/match.js names the columns in the same order."""
+    start = text.find(record.raw)
+    # Where the quote sits in its line. The form's fields are no line of the
+    # criteria, so those rules carry their own words.
+    quote = [start, start + len(record.raw)] if start >= 0 else [record.raw, 0]
+    op, asked, unit, months = demand(record)
+    kind = {"fixed": 0, "timed": 1, "mutable": 2}[record.kind]
+    row = [record.line, 0 if record.polarity == "inclusion" else 1, variables.index(record.variable), kind,
+           OPS.index(record.operator), record.value, record.unit, *quote,
+           OPS.index(op), asked, unit if unit != record.unit else 0, months or 0,
+           qualifiers(record.qualifier) if record.qualifier else 0,
+           record.half_lives if record.half_life_rule else 0, int(record.half_life_rule == "longer"),
+           0 if record.verified else reasons(record.verify_reasons[0])]
+    # What a column leaves out at the end means "nothing", but a threshold of 0
+    # ("no earlier treatment") is a threshold, so the cut stops after it.
+    while len(row) > ASKED + 1 and row[-1] in (0, None):
+        row.pop()
+    return row
 
 
-def build() -> dict:
-    studies = load_studies()
-    meta = json.load(open(ROOT / "data" / "studies.json", encoding="utf-8"))
-    extracted = extract_and_verify(studies)
-    by_id = {s["nct"]: s for s in studies}
+def _patient(name: str, qualifiers: list) -> dict:
+    """A profile, with what the page would otherwise have to work out itself:
+    which of the patient's treatments each qualified rule covers, and how long
+    each drug stays."""
+    profile = load_profile(name)
+    events = profile["events"]
+    systemic = [{**c, "hours": course_half_life(c)} for c in events["systemic"]]
+    covers = [[[i for i, c in enumerate(events["systemic"]) if course_applies(q, "class", c)],
+               [i for i, c in enumerate(events["radiotherapy"]) if course_applies(q, "intent", c)]]
+              for q in qualifiers]
+    return {**profile, "events": {**events, "systemic": systemic}, "covers": covers}
 
-    used: set[str] = set()
-    shown: set[tuple[str, int]] = set()          # criteria whose sentence the page can show
-    referenced: dict[str, set[int]] = {}         # criteria the page refers to at all
-    patients = []
-    for name in profiles():
-        profile = load_profile(name)
-        as_of = date.fromisoformat(profile["as_of"])
-        horizon = as_of + timedelta(days=HORIZON_DAYS)
-        result = run(profile, studies, extracted, as_of)
-        verdicts = result["verdicts"]
-        index = {v.nct: {id(r): i for i, r in enumerate(extracted[v.nct])} for v in verdicts}
 
-        def ref(verdict, outcome):
-            return index[verdict.nct][id(outcome.criterion)]
+# Records the second pass refused, chosen by hand as cases where refusing is
+# plainly right, and shown only if they are still refused in this run.
+REFUSED_EXAMPLES = [("NCT05654454", "washout_surgery_days", 28), ("NCT04270591", "met_exon14", None),
+                    ("NCT06612840", "age_years", 75), ("NCT04789486", "washout_systemic_days", 10)]
 
-        def outcome_row(verdict, o, text: bool = True):
-            referenced.setdefault(verdict.nct, set()).add(ref(verdict, o))
-            if text:
-                shown.add((verdict.nct, ref(verdict, o)))
-            row = {"c": ref(verdict, o), "r": o.result[0], "k": o.kind[:1], "req": o.required,
-                   "v": o.patient_value if not isinstance(o.patient_value, float) else round(o.patient_value, 2)}
-            if o.why_unknown:
-                row["why"] = o.why_unknown
-            if o.resolves_on:
-                row["date"] = o.resolves_on.isoformat()
-                row.update(_timing(o, profile, as_of))
-            if o.distance is not None:
-                row["distance"] = round(o.distance, 2)
-            return row
 
-        def trial_row(verdict, full: bool):
-            used.add(verdict.nct)
-            row = {"nct": verdict.nct, "met": len(verdict.passed), "unknown": len(verdict.unknown)}
-            if full:
-                # Failures and unknowns carry their sentences; criteria already
-                # met travel as references only.
-                row["outcomes"] = [outcome_row(verdict, o) for o in verdict.outcomes if o.result != "pass"]
-                row["passed"] = [ref(verdict, o) for o in verdict.passed]
-                referenced.setdefault(verdict.nct, set()).update(row["passed"])
-            return row
-
-        dated, later, labs, open_now, ruled_out = [], [], [], [], []
-        for v in verdicts:
-            if v.status == "eligible_on":
-                row = trial_row(v, True)
-                row["date"] = v.eligible_on.isoformat()
-                (dated if v.eligible_on <= horizon else later).append(row)
-            elif v.status == "eligible_if":
-                row = trial_row(v, True)
-                row["gap"] = round(v.gap, 2)
-                labs.append(row)
-            elif v.status == "eligible_now":
-                open_now.append(trial_row(v, True))
-            else:
-                row = trial_row(v, False)
-                row["fixed"] = [outcome_row(v, o) for o in v.fixed]
-                ruled_out.append(row)
-        dated.sort(key=lambda r: (r["date"], r["nct"]))
-        later.sort(key=lambda r: (r["date"], r["nct"]))
-        reasons = Counter(LABEL.get(extracted[r["nct"]][f["c"]].variable, "other")
-                          for r in ruled_out for f in r["fixed"][:1])
-        events = profile.get("events", {})
-        doses: dict[str, list[str]] = {}
-        for c in events.get("systemic", []):
-            doses.setdefault(str(c["last_dose"])[:10], []).append(c["agent"])
-        marks = [{"date": d, "text": f"last dose of {' and '.join(agents)}"} for d, agents in doses.items()]
-        marks += [{"date": str(c["end"])[:10], "text": f"{c.get('intent', '')} radiotherapy to the {c.get('site', '')} ended"}
-                  for c in events.get("radiotherapy", [])]
-        patients.append({
-            "id": profile["id"], "name": profile["name"], "summary": profile["summary"], "dob": profile["dob"],
-            "as_of": profile["as_of"], "horizon": horizon.isoformat(), "statuses": result["statuses"],
-            "marks": sorted(marks, key=lambda m: m["date"]),
-            "dated": dated, "later": later, "labs": sorted(labs, key=lambda r: (r["gap"], r["nct"])),
-            "open": open_now, "ruled_out": ruled_out,
-            "ruled_out_reasons": reasons.most_common(),
-        })
-
-    from_text = read_from_criteria(extracted)
-    criteria_total = len(from_text)
-    unverified = [r for r in from_text if not r.verified]
-    trials = {}
-    for nct in sorted(used):
-        study = by_id[nct]
-        lines = {l.number: l for l in split(nct, study["criteria"])}
-        crit, texts = {}, {}
-        for i, r in enumerate(extracted[nct]):
-            if i not in referenced.get(nct, set()):
-                continue
-            row = [r.line, r.polarity[0], r.variable, r.operator, r.value, r.unit,
-                   describe(r.qualifier) if r.qualifier else None, int(bool(r.verified)),
-                   r.verify_reasons or None]
-            if (nct, i) in shown:
-                line = lines.get(r.line)
-                texts[r.line] = line.text if line else r.raw
-                row.append(r.raw)
-            crit[i] = row
-        trials[nct] = {"title": study["title"], "phase": ", ".join(p for p in study.get("phases", []) if p != "NA"),
-                       "sponsor": study.get("sponsor", ""), "lines": texts, "criteria": crit}
-    # Records the second pass refused, chosen by hand as cases where refusing is
-    # plainly right, and shown only if they are still refused in this run.
-    curated = [("NCT05654454", "washout_surgery_days", 28), ("NCT04270591", "met_exon14", None),
-               ("NCT06612840", "age_years", 75), ("NCT04789486", "washout_systemic_days", 10)]
+def _refused_examples(by_id: dict, extracted: dict) -> list[dict]:
     examples = []
-    for nct, variable, value in curated:
+    for nct, variable, value in REFUSED_EXAMPLES:
         record = next((r for r in extracted.get(nct, []) if r.variable == variable and not r.verified
                        and (value is None or r.value == value)), None)
         if record is None:
@@ -224,25 +153,63 @@ def build() -> dict:
                          "reason": record.verify_reasons[0],
                          "record": f"{record.polarity}: {LABEL.get(variable, variable)} {record.operator} "
                                    f"{'' if record.value is None else record.value} {record.unit or ''}".strip()})
+    return examples
+
+
+def _audits() -> dict:
+    """The audits' own answers, as judged. The page quotes them."""
+    out = {}
+    for path in sorted(AUDITS.glob("*.json")):
+        items = json.loads(path.read_text(encoding="utf-8"))["items"]
+        out[path.stem.split("-")[-1]] = score_audit(items, [i["tool_said"] for i in items])
+    return out
+
+
+def build() -> dict:
+    studies = load_studies()
+    meta = json.loads((ROOT / "data" / "studies.json").read_text(encoding="utf-8"))
+    extracted = extract_and_verify(studies)
+    variables, qualifiers, reasons = list(VARIABLES), _Index(), _Index()
+    qualifiers([])                      # row 0: covers everything
+    reasons("")                         # row 0: not refused
+
+    trials = []
+    for study in studies:
+        lines = {l.number: l.text for l in split(study["nct"], study["criteria"])}
+        lines[TITLE_LINE] = study["title"]
+        records = extracted[study["nct"]]
+        rules = [_rule(r, lines.get(r.line, ""), variables, qualifiers, reasons) for r in records]
+        used = sorted({r.line for r in records if r.line in lines and r.line != TITLE_LINE})
+        trials.append([study["nct"], study["title"], ", ".join(p for p in study["phases"] if p != "NA"), study["sponsor"],
+                       {n: lines[n] for n in used}, rules])
+
+    from_text = read_from_criteria(extracted)
+    refused = [r for r in from_text if not r.verified]
+    sources = Counter(r.source for records in extracted.values() for r in records)
+    order = sorted(profiles(), key=lambda n: SHOWN_FIRST.index(n) if n in SHOWN_FIRST else len(SHOWN_FIRST))
     return {
         "generated": date.today().isoformat(),
         "source": {"name": meta["source"], "query": meta["query"], "data_timestamp": meta["data_timestamp"],
-                   "pulled": meta["pulled"], "trials": len(studies)},
-        "extraction": {"criteria": criteria_total, "verified": criteria_total - len(unverified),
-                       "refused_examples": examples,
-                       "unverified_kinds": Counter(_reason_kind(r.verify_reasons[0]) for r in unverified
-                                                   if r.verify_reasons).most_common()},
-        "labels": LABEL, "patients": patients, "trials": trials,
+                   "pulled": meta["pulled"]},
+        "read": {"criteria": len(from_text), "refused": len(refused), "title": sources["title"],
+                 "form": sources["registry"], "refused_examples": _refused_examples({s["nct"]: s for s in studies}, extracted),
+                 "refused_kinds": Counter(_reason_kind(r.verify_reasons[0]) for r in refused).most_common()},
+        "audit": _audits(),
+        "ops": OPS,
+        "variables": [[name, LABEL.get(name, name.replace("_", " ")), SIGMA.get(name)] for name in variables],
+        "reasons": reasons.items,
+        "patients": [_patient(name, qualifiers.items) for name in order],
+        "trials": trials,
     }
 
 
 def main() -> None:
     data = build()
-    text = "window.NEARMISS = " + json.dumps(data, ensure_ascii=False, separators=(",", ":"), default=str) + ";\n"
+    text = "window.NEARMISS = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n"
     out = ROOT / "web" / "data.js"
     out.write_text(text, encoding="utf-8")
-    sizes = {p["id"]: {k: len(p[k]) for k in ("dated", "later", "labs", "open", "ruled_out")} for p in data["patients"]}
-    print(f"wrote {out.relative_to(ROOT)} ({len(text) / 1e6:.1f} MB, {len(data['trials'])} trials): {sizes}")
+    print(f"wrote {out.relative_to(ROOT)} ({len(text.encode()) / 1e6:.1f} MB): {len(data['trials'])} trials, "
+          f"{sum(len(t[5]) for t in data['trials'])} rules, {len(data['patients'])} patients")
 
 
 if __name__ == "__main__":
