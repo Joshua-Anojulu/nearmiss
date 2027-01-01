@@ -37,6 +37,10 @@ jobs:
       - name: The page data builds
         run: uv run python build_web.py
 
+      # Fails on any advisory against the pinned dependencies. Nothing is waived.
+      - name: Known vulnerabilities in the pinned dependencies
+        run: uvx pip-audit -r requirements.txt
+
 # No key, and no network beyond the runner's own setup and the browser: the
 # pipeline, the evaluation and the page all run on the trials cached in data/.
 # The optional model extractor is never called here.
